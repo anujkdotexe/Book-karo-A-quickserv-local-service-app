@@ -245,7 +245,7 @@ const BookingDetail = () => {
                   </div>
                   <div className="info-item">
                     <span className="info-label">Booking Time:</span>
-                    <span className="info-value">{booking.bookingTime}</span>
+                    <span className="info-value">{booking.bookingTime?.slice(0, 5)}</span>
                   </div>
                   <div className="info-item">
                     <span className="info-label">Created On:</span>

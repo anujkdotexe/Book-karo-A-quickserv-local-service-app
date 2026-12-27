@@ -201,7 +201,8 @@ public class AdminService {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startOfToday = now.toLocalDate().atStartOfDay();
         LocalDateTime startOfWeek = now.minusDays(7);
-        LocalDateTime startOfMonth = now.minusDays(30);
+        // Calendar month, the same period the admin dashboard reports
+        LocalDateTime startOfMonth = now.toLocalDate().withDayOfMonth(1).atStartOfDay();
         
         // USER ANALYTICS
         PlatformAnalyticsDto.UserAnalytics userAnalytics = calculateUserAnalytics(startOfToday, startOfWeek, startOfMonth);
@@ -236,7 +237,7 @@ public class AdminService {
         long newUsersToday = userRepository.countByCreatedAtAfter(startOfToday);
         long newUsersThisWeek = userRepository.countByCreatedAtAfter(startOfWeek);
         long newUsersThisMonth = userRepository.countByCreatedAtAfter(startOfMonth);
-        long activeUsers = userRepository.countByLastLoginAfter(startOfMonth);
+        long activeUsers = userRepository.countByLastLoginAfter(LocalDateTime.now().minusDays(30));
         
         // User segmentation by role
         long customers = userRepository.countByRole(User.UserRole.USER);
@@ -334,13 +335,13 @@ public class AdminService {
     
     private PlatformAnalyticsDto.ServiceAnalytics calculateServiceAnalytics(LocalDateTime now) {
         long totalServices = serviceRepository.count();
-        long activeServices = serviceRepository.countByIsAvailable(true);
+        long activeServices = serviceRepository.countByIsAvailableTrueAndApprovalStatus(Service.ApprovalStatus.APPROVED);
         long inactiveServices = totalServices - activeServices;
         long pendingApprovals = serviceRepository.countByApprovalStatus(Service.ApprovalStatus.PENDING);
         long rejectedServices = serviceRepository.countByApprovalStatus(Service.ApprovalStatus.REJECTED);
         
         // Bookings this month
-        LocalDateTime startOfMonth = now.minusDays(30);
+        LocalDateTime startOfMonth = now.toLocalDate().withDayOfMonth(1).atStartOfDay();
         long bookingsThisMonth = bookingRepository.countByCreatedAtBetweenDates(startOfMonth, now);
         
         // Revenue this month
@@ -379,7 +380,8 @@ public class AdminService {
 
         
         // Average service rating
-        Double averageServiceRating = serviceRepository.findAverageRating();
+        // Average of actual reviews: services nobody has rated do not count as zero
+        Double averageServiceRating = reviewRepository.findAverageRating();
         
         // Completion rate
         long completedBookings = bookingRepository.countByStatus(Booking.BookingStatus.COMPLETED);
@@ -415,6 +417,8 @@ public class AdminService {
                 .confirmed(confirmed)
                 .completed(completed)
                 .cancelled(cancelled)
+                .inProgress(bookingRepository.countByStatus(Booking.BookingStatus.IN_PROGRESS))
+                .noShow(bookingRepository.countByStatus(Booking.BookingStatus.NO_SHOW))
                 .build();
         
         // Booking trends - last 30 days
@@ -498,10 +502,10 @@ public class AdminService {
                         .build())
                 .collect(Collectors.toList());
         
-        // Platform commission (assuming 15% commission)
-        double commissionPercentage = 15.0;
-        BigDecimal platformCommission = totalRevenue.multiply(BigDecimal.valueOf(commissionPercentage / 100));
-        BigDecimal vendorPayout = totalRevenue.subtract(platformCommission);
+        // Vendors get the service price less any discount; the platform keeps the rest (the service fee)
+        BigDecimal vendorPayout = bookingRepository.sumVendorAmountByStatus(Booking.BookingStatus.COMPLETED);
+        vendorPayout = vendorPayout == null ? BigDecimal.ZERO : vendorPayout.min(totalRevenue);
+        BigDecimal platformCommission = totalRevenue.subtract(vendorPayout);
         
         return PlatformAnalyticsDto.RevenueAnalytics.builder()
                 .totalRevenue(totalRevenue)
@@ -512,7 +516,6 @@ public class AdminService {
                 .revenueByCategory(revenueByCategory)
                 .platformCommission(platformCommission.setScale(2, RoundingMode.HALF_UP))
                 .vendorPayout(vendorPayout.setScale(2, RoundingMode.HALF_UP))
-                .commissionPercentage(commissionPercentage)
                 .build();
     }
     

@@ -224,8 +224,8 @@ const AdminServices = () => {
                   <span className={`badge status-${service.approvalStatus?.toLowerCase()}`}>
                     {service.approvalStatus}
                   </span>
-                  <span className={`badge ${service.isAvailable ? 'active' : 'inactive'}`}>
-                    {service.isAvailable ? 'Active' : 'Inactive'}
+                  <span className={`badge ${service.isAvailable && service.approvalStatus === 'APPROVED' ? 'active' : 'inactive'}`}>
+                    {!service.isAvailable ? 'Inactive' : service.approvalStatus === 'APPROVED' ? 'Active' : 'Not listed'}
                   </span>
                 </div>
               </div>

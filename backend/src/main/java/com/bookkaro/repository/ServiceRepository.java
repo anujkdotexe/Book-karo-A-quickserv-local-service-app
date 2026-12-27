@@ -105,6 +105,8 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
     
     // Analytics methods
     Long countByIsAvailableTrue();
+
+    long countByIsAvailableTrueAndApprovalStatus(Service.ApprovalStatus status);
     
     
     long countByApprovalStatus(Service.ApprovalStatus status);

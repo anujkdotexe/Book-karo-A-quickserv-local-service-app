@@ -263,6 +263,15 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Object[]> findCreatedStatusAndPriceForServices(@Param("serviceIds") List<Long> serviceIds,
             @Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
 
+    @Query("SELECT SUM(COALESCE(b.priceService - COALESCE(b.priceDiscount, 0), b.priceTotal)) FROM Booking b " +
+           "WHERE b.status = :status")
+    java.math.BigDecimal sumVendorAmountByStatus(@Param("status") BookingStatus status);
+
+    /** Rows of [createdAt, status, vendor amount, serviceId] */
+    @Query("SELECT b.createdAt, b.status, COALESCE(b.priceService - COALESCE(b.priceDiscount, 0), b.priceTotal), b.service.id " +
+           "FROM Booking b WHERE b.service.id IN :serviceIds AND b.createdAt >= :start")
+    List<Object[]> findForVendorSince(@Param("serviceIds") List<Long> serviceIds, @Param("start") LocalDateTime start);
+
     /** Rows of [serviceId, completedBookingCount, revenue] */
     @Query("SELECT b.service.id, COUNT(b), SUM(COALESCE(b.priceService - COALESCE(b.priceDiscount, 0), b.priceTotal)) FROM Booking b " +
            "WHERE b.status = :status GROUP BY b.service.id")

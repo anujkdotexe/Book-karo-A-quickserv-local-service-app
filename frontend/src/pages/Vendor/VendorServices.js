@@ -245,8 +245,8 @@ const VendorServices = () => {
               <div className="service-header">
                 <h3>{service.serviceName}</h3>
                 <div className="service-badges">
-                  <span className={`badge ${service.isAvailable ? 'active' : 'inactive'}`}>
-                    {service.isAvailable ? 'Active' : 'Inactive'}
+                  <span className={`badge ${service.isAvailable && service.approvalStatus === 'APPROVED' ? 'active' : 'inactive'}`}>
+                    {!service.isAvailable ? 'Inactive' : service.approvalStatus === 'APPROVED' ? 'Active' : 'Not listed'}
                   </span>
                   {service.approvalStatus && (
                     <span className={`badge status-${service.approvalStatus.toLowerCase()}`}>

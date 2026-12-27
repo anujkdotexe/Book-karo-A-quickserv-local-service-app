@@ -63,7 +63,8 @@ public class AnalyticsService {
         
         // Service Statistics
         Long totalServices = serviceRepository.count();
-        Long activeServices = serviceRepository.countByIsAvailableTrue();
+        Long activeServices = serviceRepository.countByIsAvailableTrueAndApprovalStatus(
+                com.bookkaro.model.Service.ApprovalStatus.APPROVED);
         Double reviewAverage = reviewRepository.findAverageRating();
         double averageServiceRating = reviewAverage != null ? reviewAverage : 0.0;
         long reviewCount = reviewRepository.count();
@@ -119,20 +120,33 @@ public class AnalyticsService {
             return getEmptyAnalytics();
         }
         
-        // Booking Statistics for vendor's services
-        Long totalBookings = bookingRepository.countByServiceIdIn(serviceIds);
-        Long completedBookings = bookingRepository.countByServiceIdInAndStatus(serviceIds, Booking.BookingStatus.COMPLETED);
-        Long cancelledBookings = bookingRepository.countByServiceIdInAndStatus(serviceIds, Booking.BookingStatus.CANCELLED);
-        Long pendingBookings = bookingRepository.countByServiceIdInAndStatus(serviceIds, Booking.BookingStatus.PENDING);
+        // Every figure below covers the bookings made in the selected period
+        LocalDateTime since = LocalDate.now().minusDays(days - 1L).atStartOfDay();
+        long total = 0, completed = 0, cancelled = 0, pending = 0;
+        Map<Long, ServiceTotals> totals = new HashMap<>();
+        for (Object[] row : bookingRepository.findForVendorSince(serviceIds, since)) {
+            Booking.BookingStatus status = (Booking.BookingStatus) row[1];
+            total++;
+            if (status == Booking.BookingStatus.CANCELLED) cancelled++;
+            if (status == Booking.BookingStatus.PENDING) pending++;
+            if (status == Booking.BookingStatus.COMPLETED) {
+                completed++;
+                totals.merge((Long) row[3],
+                        new ServiceTotals(1, row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO), ServiceTotals::plus);
+            }
+        }
+        Long totalBookings = total;
+        Long completedBookings = completed;
+        Long cancelledBookings = cancelled;
+        Long pendingBookings = pending;
         
         // Revenue Calculations
-        Map<Long, ServiceTotals> totals = completedTotalsByService();
-        BigDecimal totalRevenue = serviceIds.stream()
-                .map(id -> totals.getOrDefault(id, ServiceTotals.NONE).revenue())
+        BigDecimal totalRevenue = totals.values().stream()
+                .map(ServiceTotals::revenue)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         Map<LocalDate, DayStats> daily = dailyStats(serviceIds, days);
-        BigDecimal averageOrderValue = totalBookings > 0 
-            ? totalRevenue.divide(BigDecimal.valueOf(totalBookings), 2, RoundingMode.HALF_UP)
+        BigDecimal averageOrderValue = completedBookings > 0 
+            ? totalRevenue.divide(BigDecimal.valueOf(completedBookings), 2, RoundingMode.HALF_UP)
             : BigDecimal.ZERO;
         
         // Rates
@@ -145,10 +159,15 @@ public class AnalyticsService {
         
         // Service Statistics
         Long totalServices = vendorServices.stream().filter(s -> s.getDeletedAt() == null).count();
-        Long activeServices = vendorServices.stream().filter(com.bookkaro.model.Service::getIsAvailable).count();
+        Long activeServices = vendorServices.stream()
+                .filter(service -> service.getIsAvailable()
+                        && service.getApprovalStatus() == com.bookkaro.model.Service.ApprovalStatus.APPROVED)
+                .count();
         
         // Average rating for vendor's services
-        List<Review> vendorReviews = reviewRepository.findByServiceIdIn(serviceIds);
+        List<Review> vendorReviews = reviewRepository.findByServiceIdIn(serviceIds).stream()
+                .filter(review -> !review.getCreatedAt().isBefore(since))
+                .collect(Collectors.toList());
         Double averageServiceRating = vendorReviews.isEmpty() ? 0.0 
             : vendorReviews.stream().mapToInt(Review::getRating).average().orElse(0.0);
         

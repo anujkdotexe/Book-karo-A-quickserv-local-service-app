@@ -18,7 +18,9 @@ const AdminBookings = () => {
     PENDING: 0,
     CONFIRMED: 0,
     COMPLETED: 0,
-    CANCELLED: 0
+    CANCELLED: 0,
+    IN_PROGRESS: 0,
+    NO_SHOW: 0
   });
 
   useEffect(() => {
@@ -213,6 +215,18 @@ const AdminBookings = () => {
         >
           Cancelled ({statusCounts.CANCELLED})
         </button>
+        <button 
+          className={`filter-tab ${filter === 'IN_PROGRESS' ? 'active' : ''}`}
+          onClick={() => { setFilter('IN_PROGRESS'); setPage(0); }}
+        >
+          In Progress ({statusCounts.IN_PROGRESS})
+        </button>
+        <button 
+          className={`filter-tab ${filter === 'NO_SHOW' ? 'active' : ''}`}
+          onClick={() => { setFilter('NO_SHOW'); setPage(0); }}
+        >
+          No Show ({statusCounts.NO_SHOW})
+        </button>
       </div>
 
       {!bookings || bookings.length === 0 ? (
@@ -256,7 +270,7 @@ const AdminBookings = () => {
                         <span className="booking-date">
                           {new Date(booking.bookingDate).toLocaleDateString()}
                         </span>
-                        <span className="booking-time">{booking.bookingTime}</span>
+                        <span className="booking-time">{booking.bookingTime?.slice(0, 5)}</span>
                       </div>
                     </td>
                     <td className="booking-price">Rs.{booking.totalAmount?.toLocaleString()}</td>

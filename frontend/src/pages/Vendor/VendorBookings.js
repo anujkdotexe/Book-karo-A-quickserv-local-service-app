@@ -20,7 +20,9 @@ const VendorBookings = () => {
     PENDING: 0,
     CONFIRMED: 0,
     COMPLETED: 0,
-    CANCELLED: 0
+    CANCELLED: 0,
+    IN_PROGRESS: 0,
+    NO_SHOW: 0
   });
   const modal = useModal();
 
@@ -161,6 +163,18 @@ const VendorBookings = () => {
         >
           Cancelled ({statusCounts.CANCELLED})
         </button>
+        <button 
+          className={`filter-tab ${filter === 'IN_PROGRESS' ? 'active' : ''}`}
+          onClick={() => { setFilter('IN_PROGRESS'); setPage(0); }}
+        >
+          In Progress ({statusCounts.IN_PROGRESS})
+        </button>
+        <button 
+          className={`filter-tab ${filter === 'NO_SHOW' ? 'active' : ''}`}
+          onClick={() => { setFilter('NO_SHOW'); setPage(0); }}
+        >
+          No Show ({statusCounts.NO_SHOW})
+        </button>
       </div>
 
       {error && <div className="error-message">{error}</div>}
@@ -197,7 +211,7 @@ const VendorBookings = () => {
                   <td>
                     <div className="booking-datetime">
                       <span className="booking-date">{new Date(booking.bookingDate).toLocaleDateString()}</span>
-                      <span className="booking-time">{booking.bookingTime}</span>
+                      <span className="booking-time">{booking.bookingTime?.slice(0, 5)}</span>
                     </div>
                   </td>
                   <td className="booking-price">Rs.{(booking.vendorAmount ?? booking.totalAmount)?.toLocaleString() || '0'}</td>

@@ -147,6 +147,8 @@ public class PlatformAnalyticsDto {
         private Long confirmed;
         private Long completed;
         private Long cancelled;
+        private Long inProgress;
+        private Long noShow;
     }
     
     @Data
@@ -173,7 +175,6 @@ public class PlatformAnalyticsDto {
         private List<CategoryRevenue> revenueByCategory;
         private BigDecimal platformCommission;
         private BigDecimal vendorPayout;
-        private Double commissionPercentage;
     }
     
     @Data

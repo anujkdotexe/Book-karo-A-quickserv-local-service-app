@@ -5,6 +5,10 @@ const RevenueTab = ({ revenueAnalytics, categoryRevenues, totalCategoryRevenue, 
   const monthlyRevenue = revenueAnalytics.monthlyRevenue || [];
   const maxRevenue = Math.max(...monthlyRevenue.map(m => m.value || 0), 1);
 
+  const feeShare = revenueAnalytics.totalRevenue > 0
+    ? (revenueAnalytics.platformCommission / revenueAnalytics.totalRevenue) * 100
+    : 0;
+
   return (
     <div className="tab-content">
       <h2 className="tab-title">Revenue Analytics</h2>
@@ -54,10 +58,10 @@ const RevenueTab = ({ revenueAnalytics, categoryRevenues, totalCategoryRevenue, 
             </svg>
           </div>
           <div className="stat-content">
-            <h2>Estimated Commission</h2>
+            <h2>Service Fees</h2>
             <div>
               <span className="stat-value">{formatCurrency(revenueAnalytics.platformCommission)}</span>
-              <span className="stat-label">{(revenueAnalytics.commissionPercentage || 0).toFixed(1)}% assumed rate</span>
+              <span className="stat-label">Kept by the platform</span>
             </div>
           </div>
         </div>
@@ -171,16 +175,16 @@ const RevenueTab = ({ revenueAnalytics, categoryRevenues, totalCategoryRevenue, 
         <div className="revenue-distribution">
           <div className="distribution-item commission">
             <div className="distribution-bar" style={{ 
-              width: `${(revenueAnalytics.commissionPercentage || 0)}%`,
+              width: `${feeShare}%`,
               background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
             }}>
-              <span className="distribution-label">Platform Commission</span>
+              <span className="distribution-label">Service Fees</span>
               <span className="distribution-value">{formatCurrency(revenueAnalytics.platformCommission)}</span>
             </div>
           </div>
           <div className="distribution-item payout">
             <div className="distribution-bar" style={{ 
-              width: `${100 - (revenueAnalytics.commissionPercentage || 0)}%`,
+              width: `${100 - feeShare}%`,
               background: 'linear-gradient(135deg, #f093fb 0%, #f5576c 100%)'
             }}>
               <span className="distribution-label">Vendor Payout</span>
@@ -189,8 +193,7 @@ const RevenueTab = ({ revenueAnalytics, categoryRevenues, totalCategoryRevenue, 
           </div>
         </div>
         <div className="distribution-summary">
-          Platform takes {(revenueAnalytics.commissionPercentage || 0).toFixed(1)}% commission, 
-          vendors receive {(100 - (revenueAnalytics.commissionPercentage || 0)).toFixed(1)}%
+          From completed bookings: vendors receive the service price less discounts, and the platform keeps the service fee
         </div>
       </div>
     </div>

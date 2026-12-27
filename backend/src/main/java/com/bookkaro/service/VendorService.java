@@ -69,7 +69,9 @@ public class VendorService {
         List<Booking> allBookings = bookingRepository.findByVendorIdWithDetails(vendor.getId());
         Map<String, Long> counts = BookingService.toCounts(bookingRepository.countByStatusForVendor(vendor.getId()));
 
-        long activeServices = vendorServices.stream().filter(com.bookkaro.model.Service::getIsAvailable).count();
+        long activeServices = vendorServices.stream()
+                .filter(s -> s.getIsAvailable() && s.getApprovalStatus() == com.bookkaro.model.Service.ApprovalStatus.APPROVED)
+                .count();
 
         List<Booking> completed = allBookings.stream()
             .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)

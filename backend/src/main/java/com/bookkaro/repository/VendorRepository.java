@@ -87,11 +87,11 @@ public interface VendorRepository extends JpaRepository<Vendor, Long> {
     // Platform Analytics methods
     Long countByCreatedAtAfter(LocalDateTime createdAt);
     
-    @Query("SELECT COUNT(DISTINCT v) FROM Vendor v JOIN v.services s WHERE s.isAvailable = true")
+    @Query("SELECT COUNT(v) FROM Vendor v WHERE v.isActive = true AND v.approvalStatus = com.bookkaro.model.Vendor$ApprovalStatus.APPROVED")
     Long countActiveVendors();
     
     // Average vendor rating - stub query (real calculation done via service/review aggregation)
-    @Query("SELECT COALESCE(AVG(v.averageRating), 0.0) FROM Vendor v WHERE v.averageRating IS NOT NULL")
+    @Query("SELECT COALESCE(AVG(v.averageRating), 0.0) FROM Vendor v WHERE v.totalReviews > 0")
     Double findAverageRating();
 
     Page<Vendor> findByApprovalStatus(Vendor.ApprovalStatus status, Pageable pageable);

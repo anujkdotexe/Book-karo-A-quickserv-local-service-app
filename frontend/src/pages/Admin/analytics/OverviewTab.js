@@ -143,8 +143,8 @@ const OverviewTab = ({
             </div>
             <div className="stat-info">
               <div className="stat-value">{formatCurrency(revenueAnalytics.platformCommission)}</div>
-              <div className="stat-label">Estimated Commission</div>
-              <div className="stat-sublabel">{(revenueAnalytics.commissionPercentage || 0).toFixed(1)}% of revenue</div>
+              <div className="stat-label">Service Fees</div>
+              <div className="stat-sublabel">Kept by the platform</div>
             </div>
           </div>
         </div>
@@ -452,7 +452,9 @@ const OverviewTab = ({
                       { name: 'Completed', value: bookingAnalytics.statusBreakdown?.completed || 0 },
                       { name: 'Confirmed', value: bookingAnalytics.statusBreakdown?.confirmed || 0 },
                       { name: 'Pending', value: bookingAnalytics.statusBreakdown?.pending || 0 },
-                      { name: 'Cancelled', value: bookingAnalytics.statusBreakdown?.cancelled || 0 }
+                      { name: 'Cancelled', value: bookingAnalytics.statusBreakdown?.cancelled || 0 },
+                      { name: 'In Progress', value: bookingAnalytics.statusBreakdown?.inProgress || 0 },
+                      { name: 'No Show', value: bookingAnalytics.statusBreakdown?.noShow || 0 }
                     ]}
                     cx="50%"
                     cy="50%"

@@ -87,7 +87,9 @@ const BookingsTab = ({ bookingAnalytics, statusBreakdown, totalBookings, formatN
             { status: 'Completed', key: 'completed', color: '#10b981', icon: '', desc: 'Successfully finished' },
             { status: 'Confirmed', key: 'confirmed', color: '#3b82f6', icon: '', desc: 'Accepted and scheduled' },
             { status: 'Pending', key: 'pending', color: '#f59e0b', icon: '', desc: 'Awaiting confirmation' },
-            { status: 'Cancelled', key: 'cancelled', color: '#ef4444', icon: '', desc: 'Booking cancelled' }
+            { status: 'Cancelled', key: 'cancelled', color: '#ef4444', icon: '', desc: 'Booking cancelled' },
+            { status: 'In Progress', key: 'inProgress', color: '#8b5cf6', icon: '', desc: 'Service under way' },
+            { status: 'No Show', key: 'noShow', color: '#6b7280', icon: '', desc: 'Customer did not show up' }
           ].map(item => {
             const count = statusBreakdown[item.key] || 0;
             const percentage = ((count / totalBookings) * 100).toFixed(1);

@@ -103,7 +103,7 @@ const AdminDashboard = () => {
             <h2>Total Services Available</h2>
             <div>
               <span className="stat-value">{stats?.totalServices || 0}</span>
-              <span className="stat-label">Active Listings</span>
+              <span className="stat-label">All Listings</span>
             </div>
           </div>
         </div>

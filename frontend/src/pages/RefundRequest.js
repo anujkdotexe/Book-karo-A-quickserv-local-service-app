@@ -115,7 +115,7 @@ const RefundRequest = () => {
             </div>
             <div className="info-row">
               <span className="label">Booking Time:</span>
-              <span className="value">{booking.bookingTime}</span>
+              <span className="value">{booking.bookingTime?.slice(0, 5)}</span>
             </div>
             <div className="info-row">
               <span className="label">Total Amount:</span>

@@ -179,7 +179,7 @@ const Bookings = () => {
                   </div>
                   <div className="booking-detail-row">
                     <span className="detail-label">Time:</span>
-                    <span className="detail-value">{booking.bookingTime}</span>
+                    <span className="detail-value">{booking.bookingTime?.slice(0, 5)}</span>
                   </div>
                   {['PARTIAL', 'REFUNDED'].includes(booking.paymentStatus) && (
                     <div className="booking-detail-row">
