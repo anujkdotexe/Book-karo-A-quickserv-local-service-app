@@ -1,5 +1,14 @@
 package com.bookkaro.service;
 
+import com.bookkaro.exception.ResourceNotFoundException;
+import com.bookkaro.model.Payment;
+import com.bookkaro.security.SecurityUtils;
+import com.bookkaro.util.TtlCache;
+import java.time.Duration;
+import java.time.YearMonth;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import com.bookkaro.dto.AdminDashboardStats;
 import com.bookkaro.dto.PlatformAnalyticsDto;
 import com.bookkaro.exception.BadRequestException;
@@ -46,6 +55,10 @@ public class AdminService {
     private final RefundRepository refundRepository;
     private final ReviewRepository reviewRepository;
     private final AuditLogService auditLogService;
+    private final BookingService bookingService;
+    private final com.bookkaro.repository.CartItemRepository cartItemRepository;
+
+    private final TtlCache<PlatformAnalyticsDto> platformAnalyticsCache = new TtlCache<>(Duration.ofMinutes(2));
 
     /**
      * Get admin dashboard statistics
@@ -65,6 +78,7 @@ public class AdminService {
         // Calculate revenue using database aggregation
         BigDecimal platformRevenue = bookingRepository.sumTotalAmountByStatus(Booking.BookingStatus.COMPLETED);
         if (platformRevenue == null) platformRevenue = BigDecimal.ZERO;
+        platformRevenue = platformRevenue.subtract(refundedBetween(null, null));
         
         // Monthly revenue - sum of completed bookings CREATED this month (by created_at)
         // Using created_at instead of updated_at to capture bookings made this month
@@ -73,6 +87,7 @@ public class AdminService {
         BigDecimal monthlyRevenue = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetween(
             Booking.BookingStatus.COMPLETED, monthStart, monthEnd);
         if (monthlyRevenue == null) monthlyRevenue = BigDecimal.ZERO;
+        monthlyRevenue = monthlyRevenue.subtract(refundedBetween(monthStart, monthEnd));
         
         // Simplified user growth - just show current counts instead of historical data
         // to avoid loading all users into memory
@@ -130,22 +145,14 @@ public class AdminService {
         
         // Revenue data (last 7 days) - OPTIMIZED with database queries
         List<AdminDashboardStats.RevenueStats> revenueData = new ArrayList<>();
+        Map<LocalDate, DayStats> week = dailyStats(today.minusDays(6), today.plusDays(1));
         for (int i = 6; i >= 0; i--) {
-            LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            // Use optimized database queries instead of loading all bookings
-            BigDecimal dayRevenue = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
-                Booking.BookingStatus.COMPLETED, startOfDay, endOfDay);
-            if (dayRevenue == null) dayRevenue = BigDecimal.ZERO;
-            
-            long dayBookings = bookingRepository.countByCreatedAtBetweenDates(startOfDay, endOfDay);
-            
+            LocalDate date = today.minusDays(i);
+            DayStats day = week.getOrDefault(date, DayStats.EMPTY);
             revenueData.add(AdminDashboardStats.RevenueStats.builder()
                 .date(date.format(formatter))
-                .revenue(dayRevenue)
-                .bookings(dayBookings)
+                .revenue(day.revenue())
+                .bookings(day.count())
                 .build());
         }
         
@@ -187,6 +194,10 @@ public class AdminService {
      * Get comprehensive platform analytics with all metrics
      */
     public PlatformAnalyticsDto getPlatformAnalytics() {
+        return platformAnalyticsCache.get("platform", this::buildPlatformAnalytics);
+    }
+
+    private PlatformAnalyticsDto buildPlatformAnalytics() {
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime startOfToday = now.toLocalDate().atStartOfDay();
         LocalDateTime startOfWeek = now.minusDays(7);
@@ -336,6 +347,7 @@ public class AdminService {
         BigDecimal revenueThisMonth = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
                 Booking.BookingStatus.COMPLETED, startOfMonth, now);
         if (revenueThisMonth == null) revenueThisMonth = BigDecimal.ZERO;
+        revenueThisMonth = revenueThisMonth.subtract(refundedBetween(startOfMonth, now));
         
         // Top services by bookings/revenue - using actual booking data
         List<Object[]> topServicesData = bookingRepository.findTopServicesByRevenue(PageRequest.of(0, 5));
@@ -408,19 +420,15 @@ public class AdminService {
         // Booking trends - last 30 days
         List<PlatformAnalyticsDto.TrendData> bookingTrends = new ArrayList<>();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd");
+        LocalDate today = LocalDate.now();
+        Map<LocalDate, DayStats> days = dailyStats(today.minusDays(29), today.plusDays(1));
         for (int i = 29; i >= 0; i--) {
-            LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            long dayBookings = bookingRepository.countByCreatedAtBetweenDates(startOfDay, endOfDay);
-            BigDecimal dayRevenue = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
-                    Booking.BookingStatus.COMPLETED, startOfDay, endOfDay);
-            
+            LocalDate date = today.minusDays(i);
+            DayStats day = days.getOrDefault(date, DayStats.EMPTY);
             bookingTrends.add(PlatformAnalyticsDto.TrendData.builder()
                     .date(date.format(formatter))
-                    .count(dayBookings)
-                    .value(dayRevenue != null ? dayRevenue : BigDecimal.ZERO)
+                    .count(day.count())
+                    .value(day.revenue())
                     .build());
         }
         
@@ -443,39 +451,40 @@ public class AdminService {
         // Total revenue (all completed bookings)
         BigDecimal totalRevenue = bookingRepository.sumTotalAmountByStatus(Booking.BookingStatus.COMPLETED);
         if (totalRevenue == null) totalRevenue = BigDecimal.ZERO;
+        totalRevenue = totalRevenue.subtract(refundedBetween(null, null));
         
         // Revenue today
         BigDecimal revenueToday = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
                 Booking.BookingStatus.COMPLETED, startOfToday, now);
         if (revenueToday == null) revenueToday = BigDecimal.ZERO;
+        revenueToday = revenueToday.subtract(refundedBetween(startOfToday, now));
         
         // Revenue this week
         BigDecimal revenueThisWeek = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
                 Booking.BookingStatus.COMPLETED, startOfWeek, now);
         if (revenueThisWeek == null) revenueThisWeek = BigDecimal.ZERO;
+        revenueThisWeek = revenueThisWeek.subtract(refundedBetween(startOfWeek, now));
         
         // Revenue this month
         BigDecimal revenueThisMonth = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
                 Booking.BookingStatus.COMPLETED, startOfMonth, now);
         if (revenueThisMonth == null) revenueThisMonth = BigDecimal.ZERO;
+        revenueThisMonth = revenueThisMonth.subtract(refundedBetween(startOfMonth, now));
         
         // Monthly revenue - last 12 months
         List<PlatformAnalyticsDto.TrendData> monthlyRevenue = new ArrayList<>();
         DateTimeFormatter monthFormatter = DateTimeFormatter.ofPattern("MMM yyyy");
+        LocalDate thisMonth = LocalDate.now().withDayOfMonth(1);
+        Map<YearMonth, DayStats> months = new HashMap<>();
+        dailyStats(thisMonth.minusMonths(11), thisMonth.plusMonths(1)).forEach((date, stats) ->
+                months.merge(YearMonth.from(date), stats, DayStats::plus));
         for (int i = 11; i >= 0; i--) {
-            LocalDate monthStart = LocalDate.now().minusMonths(i).withDayOfMonth(1);
-            LocalDate monthEnd = monthStart.plusMonths(1);
-            LocalDateTime start = monthStart.atStartOfDay();
-            LocalDateTime end = monthEnd.atStartOfDay();
-            
-            BigDecimal monthRevenue = bookingRepository.sumTotalAmountByStatusAndCreatedAtBetweenDates(
-                    Booking.BookingStatus.COMPLETED, start, end);
-            long monthBookings = bookingRepository.countByCreatedAtBetweenDates(start, end);
-            
+            LocalDate monthStart = thisMonth.minusMonths(i);
+            DayStats month = months.getOrDefault(YearMonth.from(monthStart), DayStats.EMPTY);
             monthlyRevenue.add(PlatformAnalyticsDto.TrendData.builder()
                     .date(monthStart.format(monthFormatter))
-                    .count(monthBookings)
-                    .value(monthRevenue != null ? monthRevenue : BigDecimal.ZERO)
+                    .count(month.count())
+                    .value(month.revenue())
                     .build());
         }
         
@@ -531,9 +540,8 @@ public class AdminService {
 
         
         // Top rated services
-        List<PlatformAnalyticsDto.TopRated> topRatedServices = serviceRepository.findTopRatedServices()
+        List<PlatformAnalyticsDto.TopRated> topRatedServices = serviceRepository.findTopRatedServices(PageRequest.of(0, 5))
                 .stream()
-                .limit(5)
                 .map(s -> PlatformAnalyticsDto.TopRated.builder()
                         .id(s.getId())
                         .name(s.getServiceName())
@@ -573,10 +581,7 @@ public class AdminService {
      * Search users
      */
     public List<User> searchUsers(String query) {
-        return userRepository.findAll().stream()
-            .filter(u -> u.getFullName().toLowerCase().contains(query.toLowerCase()) ||
-                        u.getEmail().toLowerCase().contains(query.toLowerCase()))
-            .collect(Collectors.toList());
+        return userRepository.searchByNameOrEmail(query);
     }
 
     /**
@@ -584,8 +589,9 @@ public class AdminService {
      */
     @Transactional
     public User updateUserRole(Long userId, User.UserRole newRole) {
+        rejectSelf(userId, "You cannot change your own role");
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new RuntimeException("User not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
         User.UserRole oldRole = user.getRole();
         
@@ -594,17 +600,10 @@ public class AdminService {
             throw new ConflictException("Cannot change role from VENDOR to " + newRole + ". User has an active vendor account. Delete vendor account first.");
         }
         
-        // FIXED: Allow direct VENDOR role assignment by admin as requested
-        // Removed restriction: "Cannot directly change role to VENDOR. Use vendor registration process instead."
-        
         user.setRole(newRole);
         
-        // Audit log for role change
-        java.util.Map<String, Object> auditData = new java.util.HashMap<>();
-        auditData.put("userId", userId);
-        auditData.put("oldRole", oldRole.name());
-        auditData.put("newRole", newRole.name());
-        auditLogService.log("USER", userId, "ROLE_CHANGE", user.getId(), auditData);
+        auditLogService.logAdmin("USER", userId, "ROLE_CHANGE",
+                Map.of("userId", userId, "oldRole", oldRole.name(), "newRole", newRole.name()));
         
         return userRepository.save(user);
     }
@@ -614,9 +613,13 @@ public class AdminService {
      */
     @Transactional
     public User toggleUserStatus(Long userId) {
+        rejectSelf(userId, "You cannot disable your own account");
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new RuntimeException("User not found"));
-        user.setIsActive(!user.getIsActive());
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        boolean wasActive = Boolean.TRUE.equals(user.getIsActive());
+        user.setIsActive(!wasActive);
+        auditLogService.logUserStatusChange(userId, SecurityUtils.currentUserId(), !wasActive,
+                wasActive ? "active" : "inactive");
         return userRepository.save(user);
     }
 
@@ -625,18 +628,13 @@ public class AdminService {
      */
     @Transactional
     public void deleteUser(Long userId) {
+        rejectSelf(userId, "You cannot delete your own account");
         User user = userRepository.findById(userId)
-            .orElseThrow(() -> new RuntimeException("User not found"));
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
-        // Check for active bookings
-        List<Booking> bookings = bookingRepository.findByUserId(user.getId(), org.springframework.data.domain.Pageable.unpaged()).getContent();
-        List<Booking> activeBookings = bookings.stream()
-            .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED || 
-                        b.getStatus() == Booking.BookingStatus.PENDING)
-            .collect(Collectors.toList());
-        
-        if (!activeBookings.isEmpty()) {
-            throw new ConflictException("Cannot delete user with " + activeBookings.size() + " active booking(s). Cancel or complete bookings first.");
+        long activeBookings = bookingRepository.countByUserIdAndStatusIn(userId, ACTIVE_STATUSES);
+        if (activeBookings > 0) {
+            throw new ConflictException("Cannot delete user with " + activeBookings + " active booking(s). Cancel or complete bookings first.");
         }
         
         // Check if user is a vendor with services
@@ -645,25 +643,56 @@ public class AdminService {
             if (serviceCount > 0) {
                 throw new ConflictException("Cannot delete vendor user with " + serviceCount + " active service(s). Delete services first.");
             }
+            user.getVendor().setIsActive(false);
+            vendorRepository.save(user.getVendor());
         }
         
-        userRepository.delete(user);
+        // Soft delete: bookings, payments and reviews keep pointing at the account
+        user.setIsActive(false);
+        user.setResetToken(null);
+        user.setResetTokenExpiry(null);
+        userRepository.save(user);
+        auditLogService.logAdmin("USER", userId, "DELETE", Map.of("email", user.getEmail()));
     }
 
     /**
-     * Get all vendors
+     * Get all vendors, optionally filtered by approval status
      */
-    public Page<Vendor> getAllVendors(Pageable pageable) {
-        return vendorRepository.findAll(pageable);
+    public Page<Vendor> getAllVendors(String status, Pageable pageable) {
+        if (status == null || status.isEmpty()) {
+            return vendorRepository.findAll(pageable);
+        }
+        return vendorRepository.findByApprovalStatus(Vendor.ApprovalStatus.valueOf(status), pageable);
+    }
+
+    public Map<String, Long> getVendorCounts() {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        counts.put("ALL", vendorRepository.count());
+        for (Vendor.ApprovalStatus status : Vendor.ApprovalStatus.values()) {
+            counts.put(status.name(), vendorRepository.countByApprovalStatus(status));
+        }
+        return counts;
+    }
+
+    public Map<String, Long> getBookingCounts() {
+        Map<String, Long> counts = new LinkedHashMap<>();
+        counts.put("ALL", 0L);
+        for (Booking.BookingStatus status : Booking.BookingStatus.values()) {
+            counts.put(status.name(), 0L);
+        }
+        for (Object[] row : bookingRepository.countGroupedByStatus()) {
+            long count = (Long) row[1];
+            counts.put(row[0].toString(), count);
+            counts.merge("ALL", count, Long::sum);
+        }
+        return counts;
     }
 
     /**
      * Get pending vendor approvals
      */
     public List<Vendor> getPendingVendors() {
-        return vendorRepository.findAll().stream()
-            .filter(v -> v.getApprovalStatus() == Vendor.ApprovalStatus.PENDING)
-            .collect(Collectors.toList());
+        return vendorRepository.findByApprovalStatus(Vendor.ApprovalStatus.PENDING);
     }
 
     /**
@@ -671,13 +700,24 @@ public class AdminService {
      */
     @Transactional
     public Vendor approveVendor(Long vendorId, String reason) {
-        Vendor vendor = vendorRepository.findById(vendorId)
-            .orElseThrow(() -> new RuntimeException("Vendor not found"));
+        Vendor vendor = findVendor(vendorId);
+        String previousStatus = String.valueOf(vendor.getApprovalStatus());
         vendor.setApprovalStatus(Vendor.ApprovalStatus.APPROVED);
         vendor.setIsVerified(true);
         vendor.setIsActive(true);
         vendor.setApprovalReason(reason); // Optional approval note
+        grantVendorRole(vendor);
+        auditLogService.logVendorApproval(vendorId, SecurityUtils.currentUserId(), "APPROVED", previousStatus, reason);
         return vendorRepository.save(vendor);
+    }
+
+    // Imported vendors may have no user account
+    private void grantVendorRole(Vendor vendor) {
+        User user = vendor.getUser();
+        if (user != null) {
+            user.addRole(User.UserRole.VENDOR);
+            userRepository.save(user);
+        }
     }
 
     /**
@@ -685,10 +725,9 @@ public class AdminService {
      */
     @Transactional
     public Vendor rejectVendor(Long vendorId, String reason, Long adminId) {
-        Vendor vendor = vendorRepository.findById(vendorId)
-            .orElseThrow(() -> new RuntimeException("Vendor not found"));
+        Vendor vendor = findVendor(vendorId);
         
-        String previousStatus = vendor.getApprovalStatus().toString();
+        String previousStatus = String.valueOf(vendor.getApprovalStatus());
         vendor.setApprovalStatus(Vendor.ApprovalStatus.REJECTED);
         vendor.setRejectionReason(reason);
         vendor.setIsActive(false);
@@ -705,8 +744,7 @@ public class AdminService {
      */
     @Transactional
     public Vendor suspendVendor(Long vendorId, String reason, Long adminId) {
-        Vendor vendor = vendorRepository.findById(vendorId)
-            .orElseThrow(() -> new RuntimeException("Vendor not found"));
+        Vendor vendor = findVendor(vendorId);
         
         vendor.setApprovalStatus(Vendor.ApprovalStatus.SUSPENDED);
         vendor.setRejectionReason(reason);
@@ -731,13 +769,21 @@ public class AdminService {
      */
     @Transactional
     public Vendor reactivateVendor(Long vendorId, Long adminId) {
-        Vendor vendor = vendorRepository.findById(vendorId)
-            .orElseThrow(() -> new RuntimeException("Vendor not found"));
+        Vendor vendor = findVendor(vendorId);
         
         vendor.setApprovalStatus(Vendor.ApprovalStatus.APPROVED);
         vendor.setRejectionReason(null);
         vendor.setIsActive(true);
         vendor.setIsVerified(true);
+        grantVendorRole(vendor);
+        
+        // Suspension took the services offline; bring the approved ones back
+        for (Service service : serviceRepository.findByVendorId(vendor.getId())) {
+            if (service.getApprovalStatus() == Service.ApprovalStatus.APPROVED) {
+                service.setIsAvailable(true);
+                serviceRepository.save(service);
+            }
+        }
         
         Vendor saved = vendorRepository.save(vendor);
         
@@ -749,24 +795,15 @@ public class AdminService {
     /**
      * Get all services (with vendor eagerly loaded)
      */
-    @Transactional(readOnly = true)
     public Page<Service> getAllServices(Pageable pageable) {
-        // Fetch all services with vendor, then paginate in memory
-        List<Service> allServices = serviceRepository.findAllWithVendor();
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), allServices.size());
-        List<Service> pageContent = allServices.subList(start, end);
-        return new org.springframework.data.domain.PageImpl<>(pageContent, pageable, allServices.size());
+        return serviceRepository.findAllForAdmin(pageable);
     }
 
     /**
      * Get pending service approvals (with vendor eagerly loaded)
      */
-    @Transactional(readOnly = true)
     public List<Service> getPendingServices() {
-        return serviceRepository.findAllWithVendor().stream()
-            .filter(s -> s.getApprovalStatus() == Service.ApprovalStatus.PENDING)
-            .collect(Collectors.toList());
+        return serviceRepository.findByApprovalStatusAndDeletedAtIsNull(Service.ApprovalStatus.PENDING);
     }
 
     /**
@@ -774,11 +811,11 @@ public class AdminService {
      */
     @Transactional
     public Service approveService(Long serviceId, String reason) {
-        Service service = serviceRepository.findByIdWithVendor(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
+        Service service = findService(serviceId);
         service.setApprovalStatus(Service.ApprovalStatus.APPROVED);
         service.setIsAvailable(true);
         service.setApprovalReason(reason); // Optional approval note
+        auditLogService.logAdmin("SERVICE", serviceId, "APPROVE", Map.of("reason", reason != null ? reason : ""));
         return serviceRepository.save(service);
     }
 
@@ -787,11 +824,11 @@ public class AdminService {
      */
     @Transactional
     public Service rejectService(Long serviceId, String reason) {
-        Service service = serviceRepository.findByIdWithVendor(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
+        Service service = findService(serviceId);
         service.setApprovalStatus(Service.ApprovalStatus.REJECTED);
         service.setApprovalReason(reason); // Rejection reason
         service.setIsAvailable(false);
+        auditLogService.logAdmin("SERVICE", serviceId, "REJECT", Map.of("reason", reason != null ? reason : ""));
         return serviceRepository.save(service);
     }
 
@@ -800,9 +837,9 @@ public class AdminService {
      */
     @Transactional
     public Service toggleServiceFeatured(Long serviceId) {
-        Service service = serviceRepository.findByIdWithVendor(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
+        Service service = findService(serviceId);
         service.setIsFeatured(!service.getIsFeatured());
+        auditLogService.logAdmin("SERVICE", serviceId, "TOGGLE_FEATURED", Map.of("featured", service.getIsFeatured()));
         return serviceRepository.save(service);
     }
 
@@ -811,25 +848,19 @@ public class AdminService {
      */
     @Transactional
     public void deleteService(Long serviceId) {
-        Service service = serviceRepository.findById(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
+        Service service = findService(serviceId);
         
-        // Check for active bookings using service ID
-        List<Booking> allBookings = bookingRepository.findByServiceIdIn(List.of(service.getId()));
-        List<Booking> activeBookings = allBookings.stream()
-            .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED || 
-                        b.getStatus() == Booking.BookingStatus.PENDING)
-            .collect(Collectors.toList());
-        
-        if (!activeBookings.isEmpty()) {
-            throw new ConflictException("Cannot delete service with " + activeBookings.size() + " active booking(s). Cancel bookings first.");
+        long activeBookings = bookingRepository.countByServiceIdAndStatusIn(serviceId, ACTIVE_STATUSES);
+        if (activeBookings > 0) {
+            throw new ConflictException("Cannot delete service with " + activeBookings + " active booking(s). Cancel bookings first.");
         }
         
-        // CASCADE: Remove service from all user carts before deletion
-        // Note: Need to inject CartItemRepository in AdminService for this
-        // serviceRepository.delete will handle this if cascade is configured on entity
-        
-        serviceRepository.delete(service);
+        auditLogService.logAdmin("SERVICE", serviceId, "DELETE", Map.of("serviceName", service.getServiceName()));
+        // Soft delete: past bookings and reviews keep pointing at the service
+        cartItemRepository.deleteByServiceId(serviceId);
+        service.setIsAvailable(false);
+        service.setDeletedAt(LocalDateTime.now());
+        serviceRepository.save(service);
     }
 
     // ==================== BOOKING MANAGEMENT ====================
@@ -837,68 +868,63 @@ public class AdminService {
     /**
      * Get all bookings with optional status filter (with relationships eagerly loaded)
      */
-    @Transactional(readOnly = true)
     public Page<Booking> getAllBookings(String status, Pageable pageable) {
-        List<Booking> allBookings = bookingRepository.findAllWithDetails();
-        
-        if (status != null && !status.isEmpty()) {
-            Booking.BookingStatus bookingStatus = Booking.BookingStatus.valueOf(status);
-            allBookings = allBookings.stream()
-                .filter(b -> b.getStatus() == bookingStatus)
-                .collect(Collectors.toList());
+        if (status == null || status.isEmpty()) {
+            return bookingRepository.findAllForAdmin(pageable);
         }
-        
-        // Paginate in memory
-        int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), allBookings.size());
-        List<Booking> pageContent = allBookings.subList(start, end);
-        return new org.springframework.data.domain.PageImpl<>(pageContent, pageable, allBookings.size());
+        return bookingRepository.findAllForAdminByStatus(Booking.BookingStatus.valueOf(status), pageable);
     }
 
     /**
-     * Cancel booking (admin override)
+     * Cancel booking (admin override). Uses the shared cancel path, then queues a full refund
+     * of any captured payment for approval.
      */
     @Transactional
     public Booking cancelBooking(Long bookingId, String reason) {
-        Booking booking = bookingRepository.findByIdWithDetails(bookingId)
-            .orElseThrow(() -> new RuntimeException("Booking not found"));
-        
-        // Check if booking can be cancelled
-        if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
-            throw new ConflictException("Booking is already cancelled");
-        }
-        
-        if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
-            throw new BadRequestException("Cannot cancel a completed booking");
-        }
-        
-        booking.setStatus(Booking.BookingStatus.CANCELLED);
+        Booking booking = findBooking(bookingId);
         if (reason != null && !reason.isEmpty()) {
             String currentNotes = booking.getNotes() != null ? booking.getNotes() : "";
             booking.setNotes(currentNotes + "\nCancellation Reason (Admin): " + reason);
         }
-        
-        // CASCADE: Update payment status to CANCELLED if payment exists
-        com.bookkaro.model.Payment payment = paymentRepository.findByBookingId(booking.getId()).orElse(null);
-        if (payment != null && "SUCCESS".equals(payment.getPaymentStatus())) {
-            payment.setPaymentStatus("CANCELLED");
-            paymentRepository.save(payment);
+        booking = bookingService.cancel(booking, SecurityUtils.currentUserId(), BookingService.Actor.ADMIN, reason);
+        requestFullRefund(booking, reason);
+        return booking;
+    }
+
+    private void requestFullRefund(Booking booking, String reason) {
+        Payment payment = paymentRepository.findByBookingId(booking.getId()).orElse(null);
+        if (payment == null || !"SUCCESS".equals(payment.getPaymentStatus())) {
+            return; // nothing was collected
         }
-        
-        return bookingRepository.save(booking);
+        Refund refund = refundRepository.findByBookingId(booking.getId()).orElse(null);
+        if (refund != null && refund.getStatus() == Refund.RefundStatus.COMPLETED) {
+            return;
+        }
+        if (refund == null) {
+            refund = new Refund();
+            refund.setBooking(booking);
+        }
+        refund.setPayment(payment);
+        refund.setAmount(payment.getAmount());
+        String note = reason != null && !reason.isEmpty() ? "Cancelled by admin: " + reason : "Cancelled by admin";
+        refund.setReason(note.length() > 500 ? note.substring(0, 500) : note);
+        refund.setStatus(Refund.RefundStatus.PENDING);
+        refund.setRequestedAt(LocalDateTime.now());
+        refund.setProcessedAt(null);
+        refundRepository.save(refund);
     }
 
     /**
-     * Update booking status (admin override)
+     * Update booking status (admin override). Only valid transitions are allowed; use revert to reopen.
      */
     @Transactional
     public Booking updateBookingStatus(Long bookingId, String newStatus) {
-        Booking booking = bookingRepository.findByIdWithDetails(bookingId)
-            .orElseThrow(() -> new RuntimeException("Booking not found"));
-        
         Booking.BookingStatus status = Booking.BookingStatus.valueOf(newStatus);
-        booking.setStatus(status);
-        return bookingRepository.save(booking);
+        if (status == Booking.BookingStatus.CANCELLED) {
+            return cancelBooking(bookingId, null);
+        }
+        return bookingService.changeStatus(findBooking(bookingId), status,
+                SecurityUtils.currentUserId(), BookingService.Actor.ADMIN, null);
     }
 
     /**
@@ -906,8 +932,7 @@ public class AdminService {
      */
     @Transactional
     public Booking revertBooking(Long bookingId, String newStatus, String reason) {
-        Booking booking = bookingRepository.findByIdWithDetails(bookingId)
-            .orElseThrow(() -> new RuntimeException("Booking not found"));
+        Booking booking = findBooking(bookingId);
         
         // Only allow reverting COMPLETED bookings
         if (booking.getStatus() != Booking.BookingStatus.COMPLETED) {
@@ -921,10 +946,8 @@ public class AdminService {
             throw new BadRequestException("Can only revert to CONFIRMED or PENDING status");
         }
         
-        // Store old status for audit log
         String oldStatus = booking.getStatus().toString();
         
-        // Update booking
         booking.setStatus(targetStatus);
         if (reason != null && !reason.isEmpty()) {
             String currentNotes = booking.getNotes() != null ? booking.getNotes() : "";
@@ -933,17 +956,69 @@ public class AdminService {
         
         Booking savedBooking = bookingRepository.save(booking);
         
-        // Create audit log entry
-        java.util.Map<String, Object> oldValues = new java.util.HashMap<>();
-        oldValues.put("status", oldStatus);
-        
-        java.util.Map<String, Object> newValues = new java.util.HashMap<>();
-        newValues.put("status", newStatus);
-        newValues.put("revert_reason", reason);
-        
-        auditLogService.log("BOOKING", bookingId, "UPDATE", 1L, newValues);
+        auditLogService.logAdmin("BOOKING", bookingId, "REVERT", Map.of(
+                "oldStatus", oldStatus, "status", newStatus, "revert_reason", reason != null ? reason : ""));
         
         return savedBooking;
     }
-}
 
+    private static final List<Booking.BookingStatus> ACTIVE_STATUSES =
+            List.of(
+            Booking.BookingStatus.PENDING, Booking.BookingStatus.CONFIRMED, Booking.BookingStatus.IN_PROGRESS);
+
+    private void rejectSelf(Long userId, String message) {
+        if (userId.equals(SecurityUtils.currentUserId())) {
+            throw new BadRequestException(message);
+        }
+    }
+
+    private Vendor findVendor(Long vendorId) {
+        return vendorRepository.findById(vendorId)
+            .orElseThrow(() -> new ResourceNotFoundException("Vendor not found"));
+    }
+
+    private Service findService(Long serviceId) {
+        return serviceRepository.findByIdWithVendorAndCategory(serviceId)
+            .filter(service -> service.getDeletedAt() == null)
+            .orElseThrow(() -> new ResourceNotFoundException("Service not found"));
+    }
+
+    private Booking findBooking(Long bookingId) {
+        return bookingRepository.findByIdWithDetails(bookingId)
+            .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+    }
+
+    private record DayStats(long count, BigDecimal revenue) {
+        static final DayStats EMPTY = new DayStats(0, BigDecimal.ZERO);
+
+        DayStats plus(DayStats other) {
+            return new DayStats(count + other.count, revenue.add(other.revenue));
+        }
+    }
+
+    /** Bookings created per day in [from, to), with revenue from the completed ones. One query. */
+    private Map<LocalDate, DayStats> dailyStats(LocalDate from, LocalDate to) {
+        Map<LocalDate, DayStats> result = new HashMap<>();
+        for (Object[] row : bookingRepository.findCreatedStatusAndPrice(from.atStartOfDay(), to.atStartOfDay())) {
+            BigDecimal revenue = row[1] == Booking.BookingStatus.COMPLETED && row[2] != null
+                    ? (BigDecimal) row[2] : BigDecimal.ZERO;
+            result.merge(((LocalDateTime) row[0]).toLocalDate(), new DayStats(1, revenue), DayStats::plus);
+        }
+        for (Object[] row : refundRepository.findRefundsOnCompletedBookings()) {
+            LocalDate date = ((LocalDateTime) row[0]).toLocalDate();
+            if (result.containsKey(date)) {
+                result.merge(date, new DayStats(0, ((BigDecimal) row[1]).negate()), DayStats::plus);
+            }
+        }
+        return result;
+    }
+
+    /** Money returned on completed bookings created in [from, to]; null bounds are open */
+    private BigDecimal refundedBetween(LocalDateTime from, LocalDateTime to) {
+        return refundRepository.findRefundsOnCompletedBookings().stream()
+                .filter(row -> (from == null || !((LocalDateTime) row[0]).isBefore(from))
+                        && (to == null || !((LocalDateTime) row[0]).isAfter(to)))
+                .map(row -> (BigDecimal) row[1])
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+}

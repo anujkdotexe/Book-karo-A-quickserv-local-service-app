@@ -1,8 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { useContactInfo } from '../../services/settingsAPI';
 import './TermsOfService.css';
 
 const PrivacyPolicy = () => {
+  const contact = useContactInfo();
+
   return (
     <div className="privacy-page">
       <div className="container">
@@ -15,199 +18,126 @@ const PrivacyPolicy = () => {
             Back to Home
           </Link>
           <h1>Privacy Policy</h1>
-          <p className="privacy-date">Last Updated: October 20, 2025</p>
+          <p className="privacy-date">Last Updated: December 27, 2026</p>
         </div>
 
         <div className="privacy-content">
           <section className="privacy-section">
-            <h2>1. Introduction</h2>
+            <h2>1. About this policy</h2>
             <p>
-              Welcome to BOOK-KARO. We respect your privacy and are committed to protecting your personal data. This Privacy 
-              Policy explains how we collect, use, disclose, and safeguard your information when you use our service marketplace platform.
-            </p>
-            <p>
-              Please read this Privacy Policy carefully. By using BOOK-KARO, you agree to the collection and use of information 
-              in accordance with this policy.
+              This policy describes what BOOK-KARO stores when you use it, where it is kept and who can see it. BOOK-KARO is a service booking application in which payments are simulated: no money is charged or transferred.
             </p>
           </section>
 
           <section className="privacy-section">
-            <h2>2. Information We Collect</h2>
-            <h3>2.1 Personal Information</h3>
-            <p>We collect the following personal information when you register and use our Service:</p>
+            <h2>2. Information stored on the server</h2>
+            <h3>Account and profile</h3>
             <ul>
-              <li><strong>Account Information:</strong> Name, email address, phone number, password</li>
-              <li><strong>Profile Information:</strong> Address, city, state, PIN code</li>
-              <li><strong>Booking Information:</strong> Service details, booking dates, special requests</li>
-              <li><strong>Payment Information:</strong> Billing address (payment processing handled by third-party providers)</li>
+              <li>Name, email address and phone number</li>
+              <li>Password, stored only as a BCrypt hash</li>
+              <li>Address, city, state, pincode and any map coordinates you provide</li>
+              <li>Profile picture, if you upload one</li>
+              <li>Account role and notification preferences</li>
             </ul>
-
-            <h3>2.2 Automatically Collected Information</h3>
-            <p>When you access our Service, we automatically collect:</p>
+            <h3>Your activity</h3>
             <ul>
-              <li>IP address and browser type</li>
-              <li>Device information</li>
-              <li>Pages visited and time spent on pages</li>
-              <li>Referral source</li>
-              <li>Cookies and similar tracking technologies</li>
+              <li>Saved addresses, cart, favorites, bookings and booking notes</li>
+              <li>Reviews and ratings you write</li>
+              <li>Simulated payment records: amount, method, status and a generated transaction reference</li>
+              <li>Refund requests and the reasons you give</li>
+              <li>Notifications addressed to you</li>
+              <li>Messages sent through the contact form, with your name, email, phone and IP address</li>
             </ul>
-          </section>
-
-          <section className="privacy-section">
-            <h2>3. How We Use Your Information</h2>
-            <p>We use your personal information for the following purposes:</p>
+            <h3>Vendors</h3>
             <ul>
-              <li><strong>Service Provision:</strong> To facilitate bookings and connect you with service providers</li>
-              <li><strong>Account Management:</strong> To create and manage your account</li>
-              <li><strong>Communication:</strong> To send booking confirmations, updates, and customer support responses</li>
-              <li><strong>Improvements:</strong> To analyze usage patterns and improve our Service</li>
-              <li><strong>Security:</strong> To detect and prevent fraud, abuse, and security incidents</li>
-              <li><strong>Legal Compliance:</strong> To comply with legal obligations and protect our rights</li>
-              <li><strong>Marketing:</strong> To send promotional offers (with your consent, which you can withdraw anytime)</li>
+              <li>Business name, contact person, phone, email, address, category, description and experience</li>
+              <li>Services offered, working hours and replies to reviews</li>
+            </ul>
+            <h3>Technical records</h3>
+            <ul>
+              <li>Searches, with the signed-in account if any, IP address and browser identifier</li>
+              <li>An audit log of actions such as creating or changing bookings, which can include IP address and browser identifier</li>
             </ul>
           </section>
 
           <section className="privacy-section">
-            <h2>4. Information Sharing and Disclosure</h2>
-            <h3>4.1 Service Providers</h3>
+            <h2>3. Simulated payments</h2>
             <p>
-              When you make a booking, we share necessary information (name, contact details, booking details) with the 
-              service provider to fulfill your request.
-            </p>
-
-            <h3>4.2 Third-Party Service Providers</h3>
-            <p>We may share your information with trusted third-party service providers who assist us in:</p>
-            <ul>
-              <li>Payment processing</li>
-              <li>Data analytics</li>
-              <li>Email delivery</li>
-              <li>Customer support</li>
-              <li>Hosting and infrastructure</li>
-            </ul>
-
-            <h3>4.3 Legal Requirements</h3>
-            <p>We may disclose your information if required by law or in response to:</p>
-            <ul>
-              <li>Legal processes or government requests</li>
-              <li>Enforcing our Terms of Service</li>
-              <li>Protecting the rights, property, or safety of BOOK-KARO, our users, or others</li>
-              <li>Investigating fraud or security issues</li>
-            </ul>
-          </section>
-
-          <section className="privacy-section">
-            <h2>5. Data Security</h2>
-            <p>
-              We implement industry-standard security measures to protect your personal information, including:
-            </p>
-            <ul>
-              <li>Encryption of data in transit and at rest</li>
-              <li>Secure password hashing (BCrypt)</li>
-              <li>JWT token-based authentication</li>
-              <li>Regular security audits and updates</li>
-              <li>Access controls and monitoring</li>
-            </ul>
-            <p>
-              However, no method of transmission over the internet or electronic storage is 100% secure. While we strive 
-              to protect your data, we cannot guarantee absolute security.
+              The payment screen is a simulation. Card details typed there are sent to the BOOK-KARO server with your checkout request and are not saved in the payment record. Do not enter the details of a real card.
             </p>
           </section>
 
           <section className="privacy-section">
-            <h2>6. Your Privacy Rights</h2>
-            <p>You have the following rights regarding your personal data:</p>
+            <h2>4. Information stored in your browser</h2>
+            <p>
+              BOOK-KARO uses your browser&apos;s local storage and session storage for the following. The application does not include advertising or analytics trackers.
+            </p>
             <ul>
-              <li><strong>Access:</strong> Request a copy of the personal data we hold about you</li>
-              <li><strong>Correction:</strong> Update or correct inaccurate information through your profile page</li>
-              <li><strong>Deletion:</strong> Request deletion of your account and associated data</li>
-              <li><strong>Data Portability:</strong> Request your data in a machine-readable format</li>
-              <li><strong>Opt-Out:</strong> Unsubscribe from marketing communications</li>
-              <li><strong>Restrict Processing:</strong> Request limitation on how we use your data</li>
+              <li>Your sign-in token and basic account details, until you sign out or the session expires</li>
+              <li>Your email address, if you choose to be remembered on the sign-in page</li>
+              <li>Cart contents, favorite services, service search filters and sorting</li>
+              <li>Your recent searches</li>
+              <li>A temporary checkout reference that stops the same order being placed twice</li>
             </ul>
             <p>
-              To exercise these rights, please contact us at <a href="mailto:privacy@BOOK-KARO.com">privacy@BOOK-KARO.com</a>
+              Clearing your browser data removes these items.
             </p>
           </section>
 
           <section className="privacy-section">
-            <h2>7. Cookies and Tracking Technologies</h2>
-            <p>We use cookies and similar technologies to:</p>
+            <h2>5. How the information is used</h2>
             <ul>
-              <li>Remember your preferences and settings</li>
-              <li>Authenticate your identity</li>
-              <li>Analyze site traffic and usage patterns</li>
-              <li>Personalize content and advertisements</li>
-            </ul>
-            <p>
-              You can control cookie preferences through your browser settings. Note that disabling cookies may affect 
-              the functionality of the Service.
-            </p>
-          </section>
-
-          <section className="privacy-section">
-            <h2>8. Data Retention</h2>
-            <p>
-              We retain your personal information for as long as necessary to provide our services and comply with legal 
-              obligations. Specifically:
-            </p>
-            <ul>
-              <li><strong>Account Data:</strong> Retained while your account is active</li>
-              <li><strong>Booking History:</strong> Retained for 7 years for accounting and legal purposes</li>
-              <li><strong>Deleted Accounts:</strong> Most data deleted within 30 days, some retained for legal compliance</li>
+              <li>To create your account and keep you signed in</li>
+              <li>To arrange bookings between customers and vendors and record their status and refunds</li>
+              <li>To show in-app notifications and reviews</li>
+              <li>To respond to contact messages</li>
+              <li>To limit abuse, investigate problems and show platform statistics to administrators</li>
             </ul>
           </section>
 
           <section className="privacy-section">
-            <h2>9. Children's Privacy</h2>
-            <p>
-              Our Service is not intended for users under the age of 18. We do not knowingly collect personal information 
-              from children. If you believe we have inadvertently collected information from a child, please contact us 
-              immediately.
-            </p>
-          </section>
-
-          <section className="privacy-section">
-            <h2>10. International Data Transfers</h2>
-            <p>
-              Your information may be transferred to and maintained on servers located outside your jurisdiction. We ensure 
-              appropriate safeguards are in place to protect your data in accordance with this Privacy Policy.
-            </p>
-          </section>
-
-          <section className="privacy-section">
-            <h2>11. Changes to This Privacy Policy</h2>
-            <p>
-              We may update this Privacy Policy from time to time. We will notify you of significant changes by:
-            </p>
+            <h2>6. Who can see it</h2>
             <ul>
-              <li>Posting the new Privacy Policy on this page</li>
-              <li>Updating the "Last Updated" date</li>
-              <li>Sending an email notification for material changes</li>
-            </ul>
-            <p>
-              Your continued use of the Service after changes constitutes acceptance of the updated Privacy Policy.
-            </p>
-          </section>
-
-          <section className="privacy-section">
-            <h2>12. Contact Us</h2>
-            <p>
-              If you have questions or concerns about this Privacy Policy or our data practices, please contact us:
-            </p>
-            <ul>
-              <li>Email: <a href="mailto:privacy@BOOK-KARO.com">privacy@BOOK-KARO.com</a></li>
-              <li>Phone: <a href="tel:+15551234567">+1 (555) 123-4567</a></li>
-              <li>Address: BOOK-KARO Privacy Team, [Your Address]</li>
-              <li>Or visit our <Link to="/contact">Contact Page</Link></li>
+              <li><strong>Vendors</strong> see the details needed to carry out bookings for their services, including your name, contact details and service address</li>
+              <li><strong>Administrators</strong> can see and manage accounts, vendors, services, bookings, refunds, reviews and audit logs</li>
+              <li><strong>Other visitors</strong> can see published services, vendor business information and reviews, including the name shown on a review</li>
             </ul>
           </section>
 
           <section className="privacy-section">
-            <h2>13. Your Consent</h2>
+            <h2>7. Security</h2>
             <p>
-              By using our Service, you consent to our Privacy Policy and agree to its terms. If you do not agree with 
-              this policy, please do not use our Service.
+              Passwords are hashed, signing in uses expiring tokens and access is limited by role. No system is completely secure, so avoid storing anything you would not want exposed, and use a password you do not use elsewhere.
             </p>
+          </section>
+
+          <section className="privacy-section">
+            <h2>8. Your choices</h2>
+            <ul>
+              <li>View and correct your details on your profile page</li>
+              <li>Manage saved addresses and favorites from your account</li>
+              <li>Clear your recent searches from the search box</li>
+              <li>Ask for your account to be deactivated or for other help with your data through the <Link to="/contact">Contact Page</Link></li>
+            </ul>
+            <p>
+              Deactivating an account stops it being used to sign in. It does not by itself erase booking, payment or audit records.
+            </p>
+          </section>
+
+          <section className="privacy-section">
+            <h2>9. Changes to this policy</h2>
+            <p>
+              If the policy changes, the new version will appear on this page.
+            </p>
+          </section>
+
+          <section className="privacy-section">
+            <h2>10. Contact</h2>
+            <ul>
+              {contact.email && <li>Email: <a href={`mailto:${contact.email}`}>{contact.email}</a></li>}
+              {contact.phone && <li>Phone: <a href={`tel:${contact.phone.replace(/\s/g, '')}`}>{contact.phone}</a></li>}
+              <li>Visit our <Link to="/contact">Contact Page</Link></li>
+            </ul>
           </section>
         </div>
       </div>

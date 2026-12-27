@@ -56,7 +56,7 @@ public class CategoryController {
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<Category>> getCategoryById(@PathVariable Long id) {
         Category category = categoryService.getCategoryById(id)
-                .orElseThrow(() -> new RuntimeException("Category not found"));
+                .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("Category not found"));
         return ResponseEntity.ok(ApiResponse.success("Category retrieved successfully", category));
     }
 
@@ -67,7 +67,7 @@ public class CategoryController {
     @GetMapping("/slug/{slug}")
     public ResponseEntity<ApiResponse<Category>> getCategoryBySlug(@PathVariable String slug) {
         Category category = categoryService.getCategoryBySlug(slug)
-                .orElseThrow(() -> new RuntimeException("Category not found"));
+                .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("Category not found"));
         return ResponseEntity.ok(ApiResponse.success("Category retrieved successfully", category));
     }
 }

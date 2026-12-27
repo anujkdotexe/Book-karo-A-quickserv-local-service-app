@@ -12,6 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -82,6 +83,7 @@ public class RefundController {
      * GET /refunds/admin?status=PENDING&page=0&size=20
      */
     @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<Page<RefundResponseDto>>> getAllRefunds(
             @RequestParam(required = false) Refund.RefundStatus status,
             @RequestParam(defaultValue = "0") int page,
@@ -99,6 +101,7 @@ public class RefundController {
      * PATCH /refunds/{id}/approve
      */
     @PatchMapping("/{id}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<RefundResponseDto>> approveRefund(
             @PathVariable Long id,
             Authentication authentication) {
@@ -114,6 +117,7 @@ public class RefundController {
      * PATCH /refunds/{id}/reject
      */
     @PatchMapping("/{id}/reject")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ApiResponse<RefundResponseDto>> rejectRefund(
             @PathVariable Long id,
             @RequestParam String reason,

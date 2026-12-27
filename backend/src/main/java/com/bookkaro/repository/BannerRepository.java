@@ -14,16 +14,16 @@ public interface BannerRepository extends JpaRepository<Banner, Long> {
     
     List<Banner> findByIsActiveTrueOrderByDisplayOrderAsc();
     
-    // Updated to use current Banner entity fields: target, startsAt, endsAt
-    List<Banner> findByTargetAndIsActiveTrueOrderByDisplayOrderAsc(String target);
+    // Active banners for one position, within their date range
+    List<Banner> findByPositionAndIsActiveTrueOrderByDisplayOrderAsc(String position);
 
     @Query("SELECT b FROM Banner b WHERE b.isActive = true " +
            "AND (b.startsAt IS NULL OR b.startsAt <= :now) " +
            "AND (b.endsAt IS NULL OR b.endsAt >= :now) " +
-           "AND b.target = :target " +
+           "AND b.position = :position " +
            "ORDER BY b.displayOrder ASC")
-    List<Banner> findActiveBannersByTarget(
-        @Param("now") LocalDateTime now, 
-        @Param("target") String target
+    List<Banner> findActiveBannersByPosition(
+        @Param("now") LocalDateTime now,
+        @Param("position") String position
     );
 }

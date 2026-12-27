@@ -1,24 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
+import { useModal } from '../../components/Modal/Modal';
+import { BANNER_POSITIONS } from '../../components/SiteContent/SiteContent';
 import './AdminBanners.css';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace('/api/v1', '') : 'http://localhost:8081';
 
 const AdminBanners = () => {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editingBanner, setEditingBanner] = useState(null);
-  const [filterPosition, setFilterPosition] = useState('ALL');
+  const [loadError, setLoadError] = useState('');
+  const modal = useModal();
   const [formData, setFormData] = useState({
     title: '',
-    description: '',
     imageUrl: '',
     linkUrl: '',
+    target: '_self',
     position: 'HOME_TOP',
     displayOrder: 1,
-    startDate: '',
-    endDate: '',
+    startsAt: '',
+    endsAt: '',
     isActive: true
   });
 
@@ -28,14 +29,12 @@ const AdminBanners = () => {
 
   const fetchBanners = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_BASE_URL}/api/v1/admin/content/banners`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setBanners(response.data.data);
+      const response = await api.get('/admin/content/banners');
+      setBanners(response.data.data || []);
+      setLoadError('');
       setLoading(false);
     } catch (error) {
-      console.error('Error fetching banners:', error);
+      setLoadError(error.response?.data?.message || 'Failed to load ads.');
       setLoading(false);
     }
   };
@@ -71,11 +70,11 @@ const AdminBanners = () => {
     }
     
     // Date range validation
-    if (formData.startDate && formData.endDate) {
-      const start = new Date(formData.startDate);
-      const end = new Date(formData.endDate);
+    if (formData.startsAt && formData.endsAt) {
+      const start = new Date(formData.startsAt);
+      const end = new Date(formData.endsAt);
       if (end < start) {
-        errors.endDate = 'End date must be after start date';
+        errors.endsAt = 'End date must be after start date';
       }
     }
     
@@ -93,28 +92,29 @@ const AdminBanners = () => {
     // Validate form
     const validationErrors = validateBannerForm();
     if (Object.keys(validationErrors).length > 0) {
-      alert('Validation errors: ' + Object.values(validationErrors).join(', '));
+      modal.error(Object.values(validationErrors).join(', '));
       return;
     }
     
+    const payload = {
+      ...formData,
+      startsAt: formData.startsAt || null,
+      endsAt: formData.endsAt || null
+    };
+
     try {
-      const token = localStorage.getItem('token');
       if (editingBanner) {
-        await axios.put(
-          `${API_BASE_URL}/api/v1/admin/content/banners/${editingBanner.id}`,
-          formData,
-          { headers: { Authorization: `Bearer ${token}` } }
+        await api.put(
+          `/admin/content/banners/${editingBanner.id}`,
+          payload
         );
       } else {
-        await axios.post(`${API_BASE_URL}/api/v1/admin/content/banners`, formData, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        await api.post('/admin/content/banners', payload);
       }
       fetchBanners();
       closeModal();
     } catch (error) {
-      console.error('Error saving banner:', error);
-      alert('Failed to save banner');
+      modal.error(error.response?.data?.message || 'Failed to save banner');
     }
   };
 
@@ -122,43 +122,39 @@ const AdminBanners = () => {
     setEditingBanner(banner);
     setFormData({
       title: banner.title,
-      description: banner.description || '',
       imageUrl: banner.imageUrl,
       linkUrl: banner.linkUrl || '',
-      position: banner.position,
+      target: banner.target === '_blank' ? '_blank' : '_self',
+      position: banner.position || 'HOME_TOP',
       displayOrder: banner.displayOrder,
-      startDate: banner.startDate ? banner.startDate.substring(0, 16) : '',
-      endDate: banner.endDate ? banner.endDate.substring(0, 16) : '',
+      startsAt: banner.startsAt ? banner.startsAt.substring(0, 16) : '',
+      endsAt: banner.endsAt ? banner.endsAt.substring(0, 16) : '',
       isActive: banner.isActive
     });
     setShowModal(true);
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this ad?')) {
-      try {
-        const token = localStorage.getItem('token');
-        await axios.delete(`${API_BASE_URL}/api/v1/admin/content/banners/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+    modal.confirm('Are you sure you want to delete this ad?', {
+      title: 'Delete Ad',
+      confirmText: 'Delete',
+      onConfirm: async () => {
+        try {
+        await api.delete(`/admin/content/banners/${id}`);
         fetchBanners();
-      } catch (error) {
-        console.error('Error deleting banner:', error);
-        alert('Failed to delete ad');
+        } catch (error) {
+          modal.error('Failed to delete ad');
+        }
       }
-    }
+    });
   };
 
   const handleToggleStatus = async (id) => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(`${API_BASE_URL}/api/v1/admin/content/banners/${id}/toggle`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.put(`/admin/content/banners/${id}/toggle`, {});
       fetchBanners();
     } catch (error) {
-      console.error('Error toggling banner status:', error);
-      alert('Failed to toggle banner status');
+      modal.error('Failed to toggle banner status');
     }
   };
 
@@ -166,13 +162,13 @@ const AdminBanners = () => {
     setEditingBanner(null);
     setFormData({
       title: '',
-      description: '',
       imageUrl: '',
       linkUrl: '',
+      target: '_self',
       position: 'HOME_TOP',
       displayOrder: 1,
-      startDate: '',
-      endDate: '',
+      startsAt: '',
+      endsAt: '',
       isActive: true
     });
     setShowModal(true);
@@ -182,10 +178,6 @@ const AdminBanners = () => {
     setShowModal(false);
     setEditingBanner(null);
   };
-
-  const filteredBanners = banners.filter(
-    (banner) => filterPosition === 'ALL' || banner.position === filterPosition
-  );
 
   if (loading) {
     return <div className="loading">Loading banners...</div>;
@@ -200,25 +192,17 @@ const AdminBanners = () => {
         </button>
       </div>
 
-      <div className="banners-filters">
-        <label>
-          Filter by Position:
-          <select value={filterPosition} onChange={(e) => setFilterPosition(e.target.value)}>
-            <option value="ALL">All Positions</option>
-            <option value="HOME_TOP">Home Top</option>
-            <option value="HOME_MIDDLE">Home Middle</option>
-            <option value="HOME_BOTTOM">Home Bottom</option>
-            <option value="SERVICES_TOP">Services Top</option>
-            <option value="DASHBOARD">Dashboard</option>
-          </select>
-        </label>
-      </div>
+      {loadError && (
+        <div className="error-message" role="alert">
+          {loadError} <button type="button" onClick={fetchBanners}>Retry</button>
+        </div>
+      )}
 
       <div className="banners-grid">
-        {filteredBanners.length === 0 ? (
+        {banners.length === 0 ? (
           <div className="no-banners">No ads found</div>
         ) : (
-          filteredBanners.map((banner) => (
+          banners.map((banner) => (
             <div key={banner.id} className="banner-card">
               <div className="banner-image">
                 {banner.imageUrl ? (
@@ -236,23 +220,21 @@ const AdminBanners = () => {
               </div>
               <div className="banner-content">
                 <div className="banner-title">{banner.title}</div>
-                {banner.description && (
-                  <div className="banner-description">{banner.description}</div>
-                )}
                 <div className="banner-meta">
-                  <span className="position-badge">{banner.position}</span>
                   <span className={`status-badge ${banner.isActive ? 'active' : 'inactive'}`}>
                     {banner.isActive ? 'Active' : 'Inactive'}
                   </span>
                 </div>
                 <div className="banner-stats">
                   <div className="stat">
-                    <span className="stat-label">Display Order:</span>
-                    <span className="stat-value">{banner.displayOrder}</span>
+                    <span className="stat-label">Position:</span>
+                    <span className="stat-value">
+                      {BANNER_POSITIONS.find(({ value }) => value === banner.position)?.label || 'Home - top'}
+                    </span>
                   </div>
                   <div className="stat">
-                    <span className="stat-label">Clicks:</span>
-                    <span className="stat-value">{banner.clickCount || 0}</span>
+                    <span className="stat-label">Display Order:</span>
+                    <span className="stat-value">{banner.displayOrder}</span>
                   </div>
                 </div>
                 {banner.linkUrl && (
@@ -263,11 +245,11 @@ const AdminBanners = () => {
                   </div>
                 )}
                 <div className="banner-dates">
-                  {banner.startDate && (
-                    <div>Start: {new Date(banner.startDate).toLocaleDateString()}</div>
+                  {banner.startsAt && (
+                    <div>Start: {new Date(banner.startsAt).toLocaleDateString()}</div>
                   )}
-                  {banner.endDate && (
-                    <div>End: {new Date(banner.endDate).toLocaleDateString()}</div>
+                  {banner.endsAt && (
+                    <div>End: {new Date(banner.endsAt).toLocaleDateString()}</div>
                   )}
                 </div>
               </div>
@@ -311,17 +293,6 @@ const AdminBanners = () => {
               </div>
 
               <div className="form-group">
-                <label>Description</label>
-                <textarea
-                  name="description"
-                  value={formData.description}
-                  onChange={handleInputChange}
-                  rows="3"
-                  placeholder="Enter banner description"
-                />
-              </div>
-
-              <div className="form-group">
                 <label>Image URL *</label>
                 <input
                   type="url"
@@ -349,15 +320,21 @@ const AdminBanners = () => {
                 />
               </div>
 
+              <div className="form-group">
+                <label>Position *</label>
+                <select name="position" value={formData.position} onChange={handleInputChange} required>
+                  {BANNER_POSITIONS.map(({ value, label }) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </div>
+
               <div className="form-row">
                 <div className="form-group">
-                  <label>Position *</label>
-                  <select name="position" value={formData.position} onChange={handleInputChange} required>
-                    <option value="HOME_TOP">Home Top</option>
-                    <option value="HOME_MIDDLE">Home Middle</option>
-                    <option value="HOME_BOTTOM">Home Bottom</option>
-                    <option value="SERVICES_TOP">Services Top</option>
-                    <option value="DASHBOARD">Dashboard</option>
+                  <label>Open Link In</label>
+                  <select name="target" value={formData.target} onChange={handleInputChange}>
+                    <option value="_self">Same tab</option>
+                    <option value="_blank">New tab</option>
                   </select>
                 </div>
 
@@ -379,8 +356,8 @@ const AdminBanners = () => {
                   <label>Start Date</label>
                   <input
                     type="datetime-local"
-                    name="startDate"
-                    value={formData.startDate}
+                    name="startsAt"
+                    value={formData.startsAt}
                     onChange={handleInputChange}
                   />
                 </div>
@@ -389,8 +366,8 @@ const AdminBanners = () => {
                   <label>End Date</label>
                   <input
                     type="datetime-local"
-                    name="endDate"
-                    value={formData.endDate}
+                    name="endsAt"
+                    value={formData.endsAt}
                     onChange={handleInputChange}
                   />
                 </div>

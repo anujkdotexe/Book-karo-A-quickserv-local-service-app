@@ -1,8 +1,11 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import './Support.css';
 
 const HelpCenter = () => {
+  const navigate = useNavigate();
+  const [query, setQuery] = useState('');
+
   const helpTopics = [
     {
       title: 'Getting Started',
@@ -15,9 +18,9 @@ const HelpCenter = () => {
       ),
       description: 'Learn how to create an account, browse services, and make your first booking',
       links: [
-        { text: 'Creating an Account', anchor: 'create-account' },
-        { text: 'Browsing Services', anchor: 'browse-services' },
-        { text: 'Making a Booking', anchor: 'make-booking' }
+        { text: 'Creating an Account', to: '/register' },
+        { text: 'Browsing Services', to: '/services' },
+        { text: 'Making a Booking', to: '/services' }
       ]
     },
     {
@@ -32,9 +35,9 @@ const HelpCenter = () => {
       ),
       description: 'Track, modify, and cancel your service bookings',
       links: [
-        { text: 'Viewing Bookings', anchor: 'view-bookings' },
-        { text: 'Cancelling a Booking', anchor: 'cancel-booking' },
-        { text: 'Rescheduling Services', anchor: 'reschedule' }
+        { text: 'Viewing Bookings', to: '/bookings' },
+        { text: 'Cancelling a Booking', to: '/bookings' },
+        { text: 'Rescheduling Services', to: '/faq?q=reschedul' }
       ]
     },
     {
@@ -47,9 +50,9 @@ const HelpCenter = () => {
       ),
       description: 'Update personal information, manage addresses, and account settings',
       links: [
-        { text: 'Updating Profile', anchor: 'update-profile' },
-        { text: 'Managing Addresses', anchor: 'manage-addresses' },
-        { text: 'Password Reset', anchor: 'password-reset' }
+        { text: 'Updating Profile', to: '/profile' },
+        { text: 'Managing Addresses', to: '/addresses' },
+        { text: 'Password Reset', to: '/forgot-password' }
       ]
     },
     {
@@ -62,9 +65,9 @@ const HelpCenter = () => {
       ),
       description: 'Understand pricing, payment methods, and billing',
       links: [
-        { text: 'Payment Methods', anchor: 'payment-methods' },
-        { text: 'Understanding Pricing', anchor: 'pricing' },
-        { text: 'Refund Policy', anchor: 'refunds' }
+        { text: 'Payment Methods', to: '/faq?q=payment' },
+        { text: 'Understanding Pricing', to: '/faq?q=pric' },
+        { text: 'Refund Policy', to: '/faq?q=refund' }
       ]
     },
     {
@@ -77,11 +80,11 @@ const HelpCenter = () => {
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
       ),
-      description: 'Information about our vetted service providers and quality standards',
+      description: 'Information about service providers, ratings and reviews',
       links: [
-        { text: 'Provider Verification', anchor: 'verification' },
-        { text: 'Rating & Reviews', anchor: 'reviews' },
-        { text: 'Service Quality', anchor: 'quality' }
+        { text: 'Provider Verification', to: '/faq?q=verif' },
+        { text: 'Rating & Reviews', to: '/faq?q=review' },
+        { text: 'Service Quality', to: '/faq?q=quality' }
       ]
     },
     {
@@ -93,9 +96,9 @@ const HelpCenter = () => {
       ),
       description: 'Learn about our safety measures and data protection policies',
       links: [
-        { text: 'Data Privacy', anchor: 'privacy' },
-        { text: 'Safety Guidelines', anchor: 'safety' },
-        { text: 'Reporting Issues', anchor: 'report' }
+        { text: 'Data Privacy', to: '/privacy' },
+        { text: 'Safety Guidelines', to: '/terms' },
+        { text: 'Reporting Issues', to: '/contact' }
       ]
     }
   ];
@@ -135,6 +138,16 @@ const HelpCenter = () => {
     }
   ];
 
+  const term = query.trim().toLowerCase();
+  const visibleTopics = helpTopics.filter((topic) => !term || [
+    topic.title, topic.description, ...topic.links.map((link) => link.text)
+  ].some((text) => text.toLowerCase().includes(term)));
+
+  const handleSearch = (e) => {
+    e.preventDefault();
+    if (term) navigate(`/faq?q=${encodeURIComponent(query.trim())}`);
+  };
+
   return (
     <div className="support-page">
       <div className="container">
@@ -144,22 +157,28 @@ const HelpCenter = () => {
             <p>Find guides, tutorials, and answers to common questions</p>
           </div>
 
-          <div className="help-search">
+          <form className="help-search" onSubmit={handleSearch} role="search">
             <input
               type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Search help"
+
               placeholder="Search for help articles..."
               className="help-search-input"
             />
-            <button className="help-search-btn">
+            <button type="submit" className="help-search-btn" aria-label="Search FAQs">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" />
                 <path d="m21 21-4.35-4.35" />
               </svg>
             </button>
-          </div>
+          </form>
+
+          {visibleTopics.length === 0 && <p>No topics match. Press search to look through the FAQs.</p>}
 
           <div className="help-topics">
-            {helpTopics.map((topic, index) => (
+            {visibleTopics.map((topic, index) => (
               <div key={index} className="help-topic-card">
                 <div className="help-topic-icon">{topic.icon}</div>
                 <h3>{topic.title}</h3>
@@ -167,7 +186,7 @@ const HelpCenter = () => {
                 <ul className="help-links">
                   {topic.links.map((link, linkIndex) => (
                     <li key={linkIndex}>
-                      <a href={`#${link.anchor}`}>{link.text}</a>
+                      <Link to={link.to}>{link.text}</Link>
                     </li>
                   ))}
                 </ul>

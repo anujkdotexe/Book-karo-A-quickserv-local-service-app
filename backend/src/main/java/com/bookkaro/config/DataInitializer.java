@@ -28,7 +28,7 @@ public class DataInitializer {
                 logger.info("======================================");
                 logger.info("DATA INITIALIZATION DISABLED");
                 logger.info("Using existing database data");
-                logger.info("To reset data, run: .\\scripts\\database\\POPULATE_MOCK_DATA.ps1");
+                logger.info("See scripts/database/README.md to set up the database");
                 logger.info("======================================");
                 return;
             }

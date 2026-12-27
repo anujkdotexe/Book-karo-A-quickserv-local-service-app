@@ -48,6 +48,9 @@ public class VendorAvailability {
     @Builder.Default
     private Boolean isRecurring = true;
 
+    @Column(name = "special_note", length = 500)
+    private String specialNote;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

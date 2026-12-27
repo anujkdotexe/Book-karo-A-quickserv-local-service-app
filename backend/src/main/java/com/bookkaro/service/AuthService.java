@@ -5,18 +5,18 @@ import com.bookkaro.dto.AuthResponse;
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.dto.LoginRequest;
 import com.bookkaro.exception.BadRequestException;
+import com.bookkaro.exception.ConflictException;
 import com.bookkaro.model.User;
 import com.bookkaro.repository.UserRepository;
 import com.bookkaro.security.JwtUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -43,12 +43,12 @@ public class AuthService {
     public ApiResponse<AuthResponse> register(RegisterRequest request) {
         // Check if email already exists
         if (userRepository.existsByEmail(request.getEmail())) {
-            return ApiResponse.error("This email is already registered. Please login or use a different email.");
+            throw new ConflictException("This email is already registered. Please login or use a different email.");
         }
         
         // Check if phone number already exists
         if (userRepository.existsByPhone(request.getPhone())) {
-            return ApiResponse.error("This phone number is already registered. Please use a different number.");
+            throw new ConflictException("This phone number is already registered. Please use a different number.");
         }
 
         User user = new User();
@@ -115,6 +115,9 @@ public class AuthService {
             User user = userRepository.findByEmail(request.getEmail())
                     .orElseThrow(() -> new RuntimeException("User authenticated but not found in database. Please contact support."));
 
+            user.setLastLogin(java.time.LocalDateTime.now());
+            user = userRepository.save(user);
+
             AuthResponse authResponse = new AuthResponse();
             authResponse.setToken(token);
             authResponse.setId(user.getId());
@@ -135,48 +138,50 @@ public class AuthService {
 
             logger.info("Login successful for: {}", request.getEmail());
             return ApiResponse.success("Login successful", authResponse);
-        } catch (BadCredentialsException e) {
-            logger.warn("Bad credentials for: {}", request.getEmail());
-            return ApiResponse.error("Incorrect password. Please try again");
-        } catch (UsernameNotFoundException e) {
-            logger.warn("User not found: {}", request.getEmail());
-            return ApiResponse.error("No account found with this email address");
+        } catch (InternalAuthenticationServiceException e) {
+            throw e; // e.g. database unavailable: not a credentials problem
         } catch (AuthenticationException e) {
-            logger.error("Authentication failed for {}: {}", request.getEmail(), e.getMessage());
-            return ApiResponse.error("Authentication failed: " + e.getMessage());
-        } catch (Exception e) {
-            logger.error("Login error for {}", request.getEmail(), e);
-            return ApiResponse.error("Login failed: " + e.getMessage());
+            // One message for unknown email, wrong password and disabled account
+            logger.warn("Failed login attempt");
+            throw new BadRequestException("Invalid email or password");
         }
     }
 
     /**
-     * Generate password reset token
+     * Start a password reset. Only a hash of the token is stored, and the token is never
+     * returned to the caller: it may only reach the account owner by email.
+     * Email delivery is not configured yet, so self-service reset cannot be completed.
      */
     public ApiResponse<String> forgotPassword(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("If an account exists with this email, you will receive password reset instructions."));
+        userRepository.findByEmail(email).ifPresent(user -> {
+            String resetToken = java.util.UUID.randomUUID().toString();
+            user.setResetToken(hashToken(resetToken));
+            user.setResetTokenExpiry(java.time.LocalDateTime.now().plusHours(24)); // 24 hour expiry
+            userRepository.save(user);
+            // TODO: email resetToken to user.getEmail() as a /reset-password?token=... link
+            logger.info("Password reset requested for user id {}", user.getId());
+        });
 
-        // Generate reset token (UUID-based)
-        String resetToken = java.util.UUID.randomUUID().toString();
-        user.setResetToken(resetToken);
-        user.setResetTokenExpiry(java.time.LocalDateTime.now().plusHours(24)); // 24 hour expiry
-        userRepository.save(user);
+        // Same answer whether or not the account exists
+        return ApiResponse.success("Password reset by email is not available yet. Please contact support.", null);
+    }
 
-        // In production, send email with reset link:
-        // String resetLink = "http://localhost:3000/reset-password?token=" + resetToken;
-        // emailService.sendPasswordResetEmail(user.getEmail(), resetLink);
-
-        logger.info("Password reset token generated for: {}", email);
-        return ApiResponse.success("Password reset instructions sent to your email", resetToken);
+    private static String hashToken(String token) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is not available", e);
+        }
     }
 
     /**
      * Reset password using token
      */
     public ApiResponse<String> resetPassword(String token, String newPassword) {
-        User user = userRepository.findByResetToken(token)
-                .orElseThrow(() -> new RuntimeException("Invalid reset token. Please request a new password reset."));
+        User user = userRepository.findByResetToken(hashToken(token))
+                .orElseThrow(() -> new BadRequestException("Invalid or expired reset token. Please request a new one"));
 
         // Check if token expired
         if (user.getResetTokenExpiry().isBefore(java.time.LocalDateTime.now())) {

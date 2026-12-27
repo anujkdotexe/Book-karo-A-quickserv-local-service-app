@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { bookingAPI, paymentAPI } from '../../services/api';
-import settingsAPI from '../../services/settingsAPI';
+import { cartAPI } from '../../services/api';
+import { useCartQuote, formatRupees } from '../../services/cartQuote';
 import { useCart } from '../../context/CartContext';
 import { useModal } from '../../components/Modal/Modal';
 import './Payment.css';
@@ -9,21 +9,36 @@ import './Payment.css';
 /**
  * Cart Payment Page - Handles payment for multiple services from cart
  */
+
+const ATTEMPT_KEY = 'checkoutAttempt';
+
+// One idempotency key per checkout attempt. It survives a reload or a retry, so a repeated
+// request returns the earlier bookings; a different cart or booking slot gets a new key.
+const getIdempotencyKey = (signature) => {
+  const saved = JSON.parse(sessionStorage.getItem(ATTEMPT_KEY) || 'null');
+  if (saved?.signature === signature) return saved.key;
+  const key = window.crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  sessionStorage.setItem(ATTEMPT_KEY, JSON.stringify({ signature, key }));
+  return key;
+};
+
 const CartPayment = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { clearCart } = useCart();
+  const { refreshCart } = useCart();
   const modal = useModal();
   
-  const { cartItems, bookingData, totalAmount, coupon } = location.state || {};
-  const [serviceFeePerItem, setServiceFeePerItem] = useState(99); // Default value
+  const { cartItems, bookingData, couponCode } = location.state || {};
+  const { quote, error: quoteError, refresh } = useCartQuote(cartItems || [], couponCode);
+  const submitting = useRef(false);
+  const [method, setMethod] = useState('CREDIT_CARD');
 
   const [paymentData, setPaymentData] = useState({
-    cardNumber: '4111 1111 1111 1111',
-    cardName: 'TEST USER',
-    expiryMonth: '12',
-    expiryYear: '2026',
-    cvv: '123'
+    cardNumber: '',
+    cardName: '',
+    expiryMonth: '',
+    expiryYear: '',
+    cvv: ''
   });
 
   const [errors, setErrors] = useState({});
@@ -32,25 +47,12 @@ const CartPayment = () => {
   const [successDetails, setSuccessDetails] = useState(null);
 
   useEffect(() => {
-    if (!cartItems || !bookingData || cartItems.length === 0) {
+    if (!paymentSuccess && (!cartItems || !bookingData || cartItems.length === 0)) {
       modal.error('Invalid payment session. Please start from cart.');
       navigate('/cart');
     }
 
-    // Fetch service fee from settings
-    const fetchServiceFee = async () => {
-      try {
-        const publicSettings = await settingsAPI.getPublicSettings();
-        const fee = parseInt(publicSettings['pricing.service_fee']) || 99;
-        setServiceFeePerItem(fee);
-      } catch (error) {
-        console.error('Error fetching service fee:', error);
-        // Keep default value if fetch fails
-      }
-    };
-
-    fetchServiceFee();
-  }, [cartItems, bookingData, navigate, modal]);
+  }, [cartItems, bookingData, paymentSuccess, navigate, modal]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -78,6 +80,11 @@ const CartPayment = () => {
   const validateForm = () => {
     const newErrors = {};
 
+    if (method === 'CASH_ON_DELIVERY') {
+      setErrors(newErrors);
+      return true;
+    }
+
     if (!paymentData.cardNumber) {
       newErrors.cardNumber = 'Card number is required';
     } else {
@@ -87,7 +94,7 @@ const CartPayment = () => {
       }
     }
 
-    if (!paymentData.cardName) {
+    if (paymentData.cardName.trim().length < 2) {
       newErrors.cardName = 'Cardholder name is required';
     }
 
@@ -125,108 +132,60 @@ const CartPayment = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!validateForm()) {
+    if (!validateForm() || !quote || submitting.current) {
       return;
     }
 
+    submitting.current = true;
     setProcessing(true);
+    setErrors({});
+
+    const request = {
+      idempotencyKey: getIdempotencyKey(JSON.stringify([cartItems.map(item => item.id), bookingData])),
+      addressId: bookingData.addressId,
+      bookingDate: bookingData.bookingDate,
+      bookingTime: bookingData.bookingTime,
+      notes: bookingData.notes,
+      couponCode: couponCode || null,
+      expectedAmount: quote.totalAmount,
+      method,
+      ...(method === 'CREDIT_CARD' && {
+        cardNumber: paymentData.cardNumber.replace(/\s/g, ''),
+        cardHolderName: paymentData.cardName.trim(),
+        expiryMonth: paymentData.expiryMonth.padStart(2, '0'),
+        expiryYear: paymentData.expiryYear,
+        cvv: paymentData.cvv
+      })
+    };
 
     try {
-      // Step 1: Create all bookings
-      const bookingPromises = cartItems.map(service => {
-        const bookingRequest = {
-          serviceId: service.serviceId || service.id, // Use serviceId if available, fallback to id
-          addressId: bookingData.addressId,
-          bookingDate: bookingData.bookingDate,
-          bookingTime: bookingData.bookingTime,
-          notes: bookingData.notes,
-          couponCode: coupon?.code || null  // CRITICAL: Send coupon code for usage tracking
-        };
-        return bookingAPI.createBooking(bookingRequest);
+      const response = await cartAPI.checkout(request);
+      const result = response.data.data;
+
+      sessionStorage.removeItem(ATTEMPT_KEY);
+      setSuccessDetails({
+        bookingCount: result.bookingCount,
+        totalAmount: result.totalAmount,
+        // Cash on delivery succeeds with the payment still PENDING
+        cashDue: result.payments?.some(payment => payment.status === 'PENDING')
       });
+      setPaymentSuccess(true);
+      refreshCart();
 
-      const bookingResults = await Promise.all(bookingPromises);
-      const createdBookings = bookingResults.map(result => result.data.data);
-
-      // Step 2: Process payments for all bookings
-      const paymentPromises = createdBookings.map(booking => {
-        const paymentRequest = {
-          bookingId: booking.id,
-          amount: booking.totalAmount,
-          method: 'CREDIT_CARD', // Valid values: UPI, CREDIT_CARD, DEBIT_CARD, NET_BANKING, CASH_ON_DELIVERY
-          cardNumber: paymentData.cardNumber.replace(/\s/g, ''),
-          cardHolderName: paymentData.cardName,
-          cvv: paymentData.cvv,
-          expiryMonth: paymentData.expiryMonth,
-          expiryYear: paymentData.expiryYear
-        };
-        return paymentAPI.processPayment(paymentRequest);
-      });
-
-      const paymentResults = await Promise.all(paymentPromises);
-      const allPaymentsSuccessful = paymentResults.every(result => result.data.success);
-
-      if (allPaymentsSuccessful) {
-        setPaymentSuccess(true);
-        setSuccessDetails({
-          bookingCount: createdBookings.length,
-          totalAmount: totalAmount,
-          bookings: createdBookings
-        });
-
-        // Clear cart after successful payment
-        clearCart();
-
-        // Redirect to bookings page after 3 seconds
-        setTimeout(() => {
-          navigate('/bookings');
-        }, 3000);
-      } else {
-        console.warn('⚠️ Some payments failed');
-        const failedPayments = paymentResults.filter(result => !result.data.success);
-        modal.warning(`${failedPayments.length} payment(s) failed. Please check your bookings page.`);
+      // Redirect to bookings page after 3 seconds
+      setTimeout(() => {
         navigate('/bookings');
-      }
+      }, 3000);
     } catch (err) {
-      console.error('Payment error:', err);
-      console.error('Error response:', err.response);
-      console.error('Error data:', err.response?.data);
-      
-      let errorMessage = 'Payment failed. Please try again.';
-      
-      // Check for specific error messages
-      if (err.response?.data?.message) {
-        errorMessage = err.response.data.message;
-        
-        // If error is about duplicate booking, provide more context
-        if (errorMessage.includes('already have a booking') || errorMessage.includes('duplicate')) {
-          errorMessage = 'You already have a booking at this time. The previous booking attempt may have succeeded. Please check your Bookings page before trying again.';
-          
-          // Offer to navigate to bookings
-          modal.confirm(errorMessage, {
-            confirmText: 'View Bookings',
-            cancelText: 'Stay Here',
-            onConfirm: () => navigate('/bookings')
-          });
-          setProcessing(false);
-          return;
-        }
-      } else if (err.response?.data?.error) {
-        errorMessage = err.response.data.error;
-      } else if (err.message) {
-        errorMessage = err.message;
-      }
-      
-      // Show error in modal as well
+      const errorMessage = err.response?.data?.message || err.message || 'Payment failed. Please try again.';
       modal.error(errorMessage);
       setErrors({ form: errorMessage });
+      // The price may have changed (409), so fetch it again
+      if (err.response?.status === 409) refresh();
       setProcessing(false);
+      submitting.current = false;
     }
   };
-
-  if (!cartItems || cartItems.length === 0) {
-    return null;
-  }
 
   if (paymentSuccess && successDetails) {
     return (
@@ -236,7 +195,7 @@ const CartPayment = () => {
             <circle cx="12" cy="12" r="10" fill="#10b981" />
             <path d="M8 12l2 2 4-4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          <h1>Payment Successful!</h1>
+          <h1>{successDetails.cashDue ? 'Booking Confirmed!' : 'Payment Successful!'}</h1>
           <p className="success-message">All {successDetails.bookingCount} bookings have been confirmed</p>
           <div className="booking-details">
             <div className="detail-row">
@@ -244,8 +203,8 @@ const CartPayment = () => {
               <span className="detail-value">{successDetails.bookingCount}</span>
             </div>
             <div className="detail-row">
-              <span className="detail-label">Total Amount Paid:</span>
-              <span className="detail-value">₹{successDetails.totalAmount?.toLocaleString('en-IN')}</span>
+              <span className="detail-label">{successDetails.cashDue ? 'Payable in Cash:' : 'Total Amount Paid:'}</span>
+              <span className="detail-value">{formatRupees(successDetails.totalAmount)}</span>
             </div>
             <div className="detail-row">
               <span className="detail-label">Booking Date:</span>
@@ -262,10 +221,12 @@ const CartPayment = () => {
     );
   }
 
-  const serviceFee = cartItems.length * serviceFeePerItem;
-  const subtotal = cartItems.reduce((sum, item) => sum + (item.price || 0), 0);
-  const discount = coupon ? (coupon.discountAmount || 0) : 0;
-  const total = subtotal + serviceFee - discount;
+  if (!cartItems || cartItems.length === 0 || !bookingData) {
+    return null;
+  }
+
+  const total = formatRupees(quote?.totalAmount);
+  const isCard = method === 'CREDIT_CARD';
 
   return (
     <div className="payment-page">
@@ -275,10 +236,8 @@ const CartPayment = () => {
             className="back-button" 
             onClick={() => navigate('/cart/checkout', { 
               state: { 
-                cartItems, 
-                bookingData, 
-                totalAmount: total,
-                coupon 
+                bookingData,
+                couponCode
               } 
             })}
           >
@@ -297,7 +256,23 @@ const CartPayment = () => {
                 <div className="error-banner">{errors.form}</div>
               )}
 
+              {quoteError && (
+                <div className="error-banner">
+                  {quoteError} <button type="button" onClick={refresh}>Retry</button>
+                </div>
+              )}
+
               <form onSubmit={handleSubmit}>
+                <div className="form-group">
+                  <label htmlFor="method">Payment Method</label>
+                  <select id="method" value={method} onChange={(e) => setMethod(e.target.value)} disabled={processing}>
+                    <option value="CREDIT_CARD">Credit card</option>
+                    <option value="CASH_ON_DELIVERY">Cash on delivery</option>
+                  </select>
+                </div>
+
+                {isCard && (
+                <>
                 <div className="form-group">
                   <label htmlFor="cardNumber">Card Number</label>
                   <input
@@ -349,7 +324,7 @@ const CartPayment = () => {
                       name="expiryYear"
                       value={paymentData.expiryYear}
                       onChange={handleChange}
-                      placeholder="2025"
+                      placeholder="YYYY"
                       disabled={processing}
                     />
                     {errors.expiryYear && <span className="error-text">{errors.expiryYear}</span>}
@@ -369,21 +344,23 @@ const CartPayment = () => {
                     {errors.cvv && <span className="error-text">{errors.cvv}</span>}
                   </div>
                 </div>
+                </>
+                )}
 
                 <button
                   type="submit"
                   className="submit-payment-btn"
-                  disabled={processing}
+                  disabled={processing || !quote}
                 >
-                  {processing ? 'Processing...' : `Pay ₹${total.toLocaleString('en-IN')}`}
+                  {processing ? 'Processing...' : isCard ? `Pay ${total}` : `Confirm Booking (${total})`}
                 </button>
               </form>
 
-              <div className="test-card-info">
+              {isCard && <div className="test-card-info">
                 <p className="info-text">
                   <strong>Test Mode:</strong> Use card 4111 1111 1111 1111 with any future date and CVV
                 </p>
-              </div>
+              </div>}
             </div>
           </div>
 
@@ -408,21 +385,21 @@ const CartPayment = () => {
               <div className="price-breakdown">
                 <div className="price-row">
                   <span>Subtotal ({cartItems.length} services)</span>
-                  <span>₹{subtotal.toLocaleString('en-IN')}</span>
+                  <span>{formatRupees(quote?.itemsTotal)}</span>
                 </div>
                 <div className="price-row">
                   <span>Service Fee</span>
-                  <span>₹{serviceFee.toLocaleString('en-IN')}</span>
+                  <span>{formatRupees(quote?.serviceFee)}</span>
                 </div>
-                {discount > 0 && (
+                {quote?.discountAmount > 0 && (
                   <div className="price-row discount">
-                    <span>Discount ({coupon.code})</span>
-                    <span>-₹{discount.toLocaleString('en-IN')}</span>
+                    <span>Discount ({quote.couponCode})</span>
+                    <span>-{formatRupees(quote.discountAmount)}</span>
                   </div>
                 )}
                 <div className="price-row total">
                   <span>Total</span>
-                  <span>₹{total.toLocaleString('en-IN')}</span>
+                  <span>{total}</span>
                 </div>
               </div>
 

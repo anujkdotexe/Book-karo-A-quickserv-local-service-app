@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import './VendorAnalytics.css';
@@ -20,17 +20,10 @@ const VendorAnalytics = () => {
     try {
       setLoading(true);
       setError(null);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(
-        `http://localhost:8081/api/v1/analytics/vendor?days=${dateRange}`,
-        {
-          headers: { Authorization: `Bearer ${token}` }
-        }
-      );
+      const response = await api.get('/analytics/vendor', { params: { days: dateRange } });
       setAnalytics(response.data.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to fetch analytics data');
-      console.error('Analytics error:', err);
     } finally {
       setLoading(false);
     }

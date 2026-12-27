@@ -1,5 +1,12 @@
 package com.bookkaro.controller;
 
+import com.bookkaro.dto.AnnouncementRequest;
+import com.bookkaro.dto.BannerRequest;
+import com.bookkaro.dto.FaqRequest;
+import com.bookkaro.exception.ResourceNotFoundException;
+import com.bookkaro.security.SecurityUtils;
+import com.bookkaro.service.AuditLogService;
+import java.util.Map;
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.model.Announcement;
 import com.bookkaro.model.Banner;
@@ -7,11 +14,12 @@ import com.bookkaro.model.FAQ;
 import com.bookkaro.repository.AnnouncementRepository;
 import com.bookkaro.repository.BannerRepository;
 import com.bookkaro.repository.FAQRepository;
+import com.bookkaro.repository.NotificationRepository;
 import com.bookkaro.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
@@ -29,8 +37,10 @@ public class ContentManagementController {
 
     private final FAQRepository faqRepository;
     private final AnnouncementRepository announcementRepository;
+    private final NotificationRepository notificationRepository;
     private final BannerRepository bannerRepository;
     private final NotificationService notificationService;
+    private final AuditLogService auditLogService;
 
     // ==================== FAQ MANAGEMENT ====================
 
@@ -75,13 +85,15 @@ public class ContentManagementController {
      * POST /api/v1/admin/content/faqs
      */
     @PostMapping("/faqs")
-    public ResponseEntity<ApiResponse<FAQ>> createFAQ(@Valid @RequestBody FAQ faq) {
+    public ResponseEntity<ApiResponse<FAQ>> createFAQ(@Valid @RequestBody FaqRequest request) {
+        FAQ faq = new FAQ();
+        apply(request, faq);
         if (faq.getDisplayOrder() == null) {
             // Auto-assign display order
-            long count = faqRepository.count();
-            faq.setDisplayOrder((int) (count + 1));
+            faq.setDisplayOrder((int) (faqRepository.count() + 1));
         }
         FAQ savedFAQ = faqRepository.save(faq);
+        audit("FAQ", savedFAQ.getId(), "CREATE", savedFAQ.getQuestion());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("FAQ created successfully", savedFAQ));
     }
@@ -93,17 +105,12 @@ public class ContentManagementController {
     @PutMapping("/faqs/{id}")
     public ResponseEntity<ApiResponse<FAQ>> updateFAQ(
             @PathVariable Long id,
-            @Valid @RequestBody FAQ faqDetails) {
+            @Valid @RequestBody FaqRequest request) {
         FAQ faq = faqRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("FAQ not found"));
-        
-        faq.setQuestion(faqDetails.getQuestion());
-        faq.setAnswer(faqDetails.getAnswer());
-        faq.setCategory(faqDetails.getCategory());
-        faq.setDisplayOrder(faqDetails.getDisplayOrder());
-        faq.setIsActive(faqDetails.getIsActive());
-        
+                .orElseThrow(() -> new ResourceNotFoundException("FAQ not found"));
+        apply(request, faq);
         FAQ updatedFAQ = faqRepository.save(faq);
+        audit("FAQ", id, "UPDATE", updatedFAQ.getQuestion());
         return ResponseEntity.ok(ApiResponse.success("FAQ updated successfully", updatedFAQ));
     }
 
@@ -114,8 +121,9 @@ public class ContentManagementController {
     @DeleteMapping("/faqs/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteFAQ(@PathVariable Long id) {
         FAQ faq = faqRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("FAQ not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("FAQ not found"));
         faqRepository.delete(faq);
+        audit("FAQ", id, "DELETE", faq.getQuestion());
         return ResponseEntity.ok(ApiResponse.success("FAQ deleted successfully", null));
     }
 
@@ -126,9 +134,10 @@ public class ContentManagementController {
     @PutMapping("/faqs/{id}/toggle")
     public ResponseEntity<ApiResponse<FAQ>> toggleFAQStatus(@PathVariable Long id) {
         FAQ faq = faqRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("FAQ not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("FAQ not found"));
         faq.setIsActive(!faq.getIsActive());
         FAQ updatedFAQ = faqRepository.save(faq);
+        audit("FAQ", id, "TOGGLE", updatedFAQ.getQuestion());
         return ResponseEntity.ok(ApiResponse.success("FAQ status toggled successfully", updatedFAQ));
     }
 
@@ -162,7 +171,7 @@ public class ContentManagementController {
     public ResponseEntity<ApiResponse<List<Announcement>>> getAnnouncementsForAudience(
             @RequestParam String audience) {
         List<Announcement> announcements = announcementRepository
-                .findActiveAnnouncementsForAudience(LocalDateTime.now(), audience);
+                .findActiveAnnouncementsForAudience(LocalDateTime.now(), List.of("ALL", audience));
         return ResponseEntity.ok(ApiResponse.success("Announcements retrieved successfully", announcements));
     }
 
@@ -172,21 +181,18 @@ public class ContentManagementController {
      */
     @PostMapping("/announcements")
     public ResponseEntity<ApiResponse<Announcement>> createAnnouncement(
-            @Valid @RequestBody Announcement announcement,
-            Authentication authentication) {
-        // Set created by from authentication if needed
+            @Valid @RequestBody AnnouncementRequest request) {
+        Announcement announcement = new Announcement();
+        apply(request, announcement);
+        announcement.setCreatedBy(SecurityUtils.currentUserId());
         Announcement savedAnnouncement = announcementRepository.save(announcement);
-        
-        // Create notifications for target audience if announcement is active
+        audit("ANNOUNCEMENT", savedAnnouncement.getId(), "CREATE", savedAnnouncement.getTitle());
+
+        // Sent in the background: the request does not wait for every user
         if (savedAnnouncement.getIsActive()) {
-            try {
-                notificationService.createAnnouncementNotifications(savedAnnouncement);
-            } catch (Exception e) {
-                // Log error but don't fail announcement creation
-                System.err.println("Failed to create announcement notifications: " + e.getMessage());
-            }
+            notificationService.createAnnouncementNotifications(savedAnnouncement);
         }
-        
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Announcement created successfully", savedAnnouncement));
     }
@@ -198,20 +204,13 @@ public class ContentManagementController {
     @PutMapping("/announcements/{id}")
     public ResponseEntity<ApiResponse<Announcement>> updateAnnouncement(
             @PathVariable Long id,
-            @Valid @RequestBody Announcement announcementDetails) {
+            @Valid @RequestBody AnnouncementRequest request) {
         Announcement announcement = announcementRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Announcement not found"));
-        
-        announcement.setTitle(announcementDetails.getTitle());
-        announcement.setContent(announcementDetails.getContent());
-        announcement.setAnnouncementType(announcementDetails.getAnnouncementType());
-        announcement.setAudience(announcementDetails.getAudience());
-        announcement.setPriority(announcementDetails.getPriority());
-        announcement.setStartsAt(announcementDetails.getStartsAt());
-        announcement.setEndsAt(announcementDetails.getEndsAt());
-        announcement.setIsActive(announcementDetails.getIsActive());
-        
+                .orElseThrow(() -> new ResourceNotFoundException("Announcement not found"));
+        apply(request, announcement);
+        announcement.setUpdatedBy(SecurityUtils.currentUserId());
         Announcement updatedAnnouncement = announcementRepository.save(announcement);
+        audit("ANNOUNCEMENT", id, "UPDATE", updatedAnnouncement.getTitle());
         return ResponseEntity.ok(ApiResponse.success("Announcement updated successfully", updatedAnnouncement));
     }
 
@@ -220,10 +219,13 @@ public class ContentManagementController {
      * DELETE /api/v1/admin/content/announcements/{id}
      */
     @DeleteMapping("/announcements/{id}")
+    @Transactional
     public ResponseEntity<ApiResponse<Void>> deleteAnnouncement(@PathVariable Long id) {
         Announcement announcement = announcementRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Announcement not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Announcement not found"));
+        notificationRepository.detachAnnouncement(id);
         announcementRepository.delete(announcement);
+        audit("ANNOUNCEMENT", id, "DELETE", announcement.getTitle());
         return ResponseEntity.ok(ApiResponse.success("Announcement deleted successfully", null));
     }
 
@@ -234,9 +236,10 @@ public class ContentManagementController {
     @PutMapping("/announcements/{id}/toggle")
     public ResponseEntity<ApiResponse<Announcement>> toggleAnnouncementStatus(@PathVariable Long id) {
         Announcement announcement = announcementRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Announcement not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Announcement not found"));
         announcement.setIsActive(!announcement.getIsActive());
         Announcement updatedAnnouncement = announcementRepository.save(announcement);
+        audit("ANNOUNCEMENT", id, "TOGGLE", updatedAnnouncement.getTitle());
         return ResponseEntity.ok(ApiResponse.success("Announcement status toggled successfully", updatedAnnouncement));
     }
 
@@ -247,17 +250,12 @@ public class ContentManagementController {
     @PostMapping("/announcements/{id}/resend-notifications")
     public ResponseEntity<ApiResponse<Void>> resendAnnouncementNotifications(@PathVariable Long id) {
         Announcement announcement = announcementRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Announcement not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Announcement not found"));
         
-        try {
-            notificationService.createAnnouncementNotifications(announcement);
-            return ResponseEntity.ok(ApiResponse.success("Notifications sent successfully to " + 
-                announcement.getAudience() + " users", null));
-        } catch (Exception e) {
-            System.err.println("Failed to resend announcement notifications: " + e.getMessage());
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ApiResponse.error("Failed to send notifications"));
-        }
+        notificationService.createAnnouncementNotifications(announcement);
+        audit("ANNOUNCEMENT", id, "RESEND", announcement.getTitle());
+        return ResponseEntity.ok(ApiResponse.success(
+                "Notifications are being sent to " + announcement.getAudience() + " users", null));
     }
 
     // ==================== BANNER MANAGEMENT ====================
@@ -281,9 +279,7 @@ public class ContentManagementController {
             @RequestParam(required = false) String position) {
         List<Banner> banners;
         if (position != null && !position.isEmpty()) {
-            // repository now exposes findActiveBannersByTarget which uses the same
-            // logical parameter (position in API maps to target in entity)
-            banners = bannerRepository.findActiveBannersByTarget(LocalDateTime.now(), position);
+            banners = bannerRepository.findActiveBannersByPosition(LocalDateTime.now(), position);
         } else {
             banners = bannerRepository.findByIsActiveTrueOrderByDisplayOrderAsc();
         }
@@ -295,12 +291,15 @@ public class ContentManagementController {
      * POST /api/v1/admin/content/banners
      */
     @PostMapping("/banners")
-    public ResponseEntity<ApiResponse<Banner>> createBanner(@Valid @RequestBody Banner banner) {
+    public ResponseEntity<ApiResponse<Banner>> createBanner(@Valid @RequestBody BannerRequest request) {
+        Banner banner = new Banner();
+        apply(request, banner);
         if (banner.getDisplayOrder() == null) {
-            long count = bannerRepository.count();
-            banner.setDisplayOrder((int) (count + 1));
+            banner.setDisplayOrder((int) (bannerRepository.count() + 1));
         }
+        banner.setCreatedBy(SecurityUtils.currentUserId());
         Banner savedBanner = bannerRepository.save(banner);
+        audit("BANNER", savedBanner.getId(), "CREATE", savedBanner.getTitle());
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Banner created successfully", savedBanner));
     }
@@ -312,20 +311,13 @@ public class ContentManagementController {
     @PutMapping("/banners/{id}")
     public ResponseEntity<ApiResponse<Banner>> updateBanner(
             @PathVariable Long id,
-            @Valid @RequestBody Banner bannerDetails) {
+            @Valid @RequestBody BannerRequest request) {
         Banner banner = bannerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Banner not found"));
-        
-        banner.setTitle(bannerDetails.getTitle());
-        banner.setImageUrl(bannerDetails.getImageUrl());
-        banner.setLinkUrl(bannerDetails.getLinkUrl());
-        banner.setTarget(bannerDetails.getTarget());
-        banner.setDisplayOrder(bannerDetails.getDisplayOrder());
-        banner.setStartsAt(bannerDetails.getStartsAt());
-        banner.setEndsAt(bannerDetails.getEndsAt());
-        banner.setIsActive(bannerDetails.getIsActive());
-        
+                .orElseThrow(() -> new ResourceNotFoundException("Banner not found"));
+        apply(request, banner);
+        banner.setUpdatedBy(SecurityUtils.currentUserId());
         Banner updatedBanner = bannerRepository.save(banner);
+        audit("BANNER", id, "UPDATE", updatedBanner.getTitle());
         return ResponseEntity.ok(ApiResponse.success("Banner updated successfully", updatedBanner));
     }
 
@@ -336,8 +328,9 @@ public class ContentManagementController {
     @DeleteMapping("/banners/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteBanner(@PathVariable Long id) {
         Banner banner = bannerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Banner not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Banner not found"));
         bannerRepository.delete(banner);
+        audit("BANNER", id, "DELETE", banner.getTitle());
         return ResponseEntity.ok(ApiResponse.success("Banner deleted successfully", null));
     }
 
@@ -348,9 +341,10 @@ public class ContentManagementController {
     @PutMapping("/banners/{id}/toggle")
     public ResponseEntity<ApiResponse<Banner>> toggleBannerStatus(@PathVariable Long id) {
         Banner banner = bannerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Banner not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Banner not found"));
         banner.setIsActive(!banner.getIsActive());
         Banner updatedBanner = bannerRepository.save(banner);
+        audit("BANNER", id, "TOGGLE", updatedBanner.getTitle());
         return ResponseEntity.ok(ApiResponse.success("Banner status toggled successfully", updatedBanner));
     }
 
@@ -362,8 +356,46 @@ public class ContentManagementController {
     public ResponseEntity<ApiResponse<Void>> incrementBannerClick(@PathVariable Long id) {
         // Verify banner exists
         bannerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Banner not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Banner not found"));
         // Click tracking removed - column doesn't exist in database
         return ResponseEntity.ok(ApiResponse.success("Banner click recorded", null));
+    }
+
+    // ==================== HELPERS ====================
+
+    private void apply(FaqRequest request, FAQ faq) {
+        faq.setQuestion(request.question());
+        faq.setAnswer(request.answer());
+        faq.setCategory(request.category());
+        if (request.displayOrder() != null) faq.setDisplayOrder(request.displayOrder());
+        if (request.isActive() != null) faq.setIsActive(request.isActive());
+    }
+
+    private void apply(AnnouncementRequest request, Announcement announcement) {
+        announcement.setTitle(request.title());
+        announcement.setContent(request.content());
+        announcement.setAnnouncementType(request.announcementType());
+        announcement.setAudience(request.audience() != null ? request.audience() : "ALL");
+        if (request.priority() != null) announcement.setPriority(request.priority());
+        announcement.setStartsAt(request.startsAt());
+        announcement.setEndsAt(request.endsAt());
+        if (request.isActive() != null) announcement.setIsActive(request.isActive());
+    }
+
+    private void apply(BannerRequest request, Banner banner) {
+        banner.setTitle(request.title());
+        banner.setImageUrl(request.imageUrl());
+        banner.setLinkUrl(request.linkUrl());
+        if (request.target() != null) banner.setTarget(request.target());
+        // Absent leaves the position unchanged; an empty string removes it
+        if (request.position() != null) banner.setPosition(request.position().isBlank() ? null : request.position());
+        if (request.displayOrder() != null) banner.setDisplayOrder(request.displayOrder());
+        banner.setStartsAt(request.startsAt());
+        banner.setEndsAt(request.endsAt());
+        if (request.isActive() != null) banner.setIsActive(request.isActive());
+    }
+
+    private void audit(String entityType, Long id, String action, String title) {
+        auditLogService.logAdmin(entityType, id, action, Map.of("title", title));
     }
 }

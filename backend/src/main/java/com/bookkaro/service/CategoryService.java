@@ -16,6 +16,7 @@ import java.util.Optional;
 public class CategoryService {
 
     private final CategoryRepository categoryRepository;
+    private final com.bookkaro.repository.ServiceRepository serviceRepository;
 
     public List<Category> getAllCategories() {
         return categoryRepository.findAll();
@@ -46,24 +47,36 @@ public class CategoryService {
         if (categoryRepository.existsBySlug(category.getSlug())) {
             throw new IllegalArgumentException("Category with slug " + category.getSlug() + " already exists");
         }
+        // Never let the request choose the row or its audit fields
+        category.setId(null);
+        category.setSubcategories(new java.util.ArrayList<>());
+        category.setCreatedBy(com.bookkaro.security.SecurityUtils.currentUserId());
+        category.setUpdatedBy(null);
+        category.setDeletedAt(null);
         return categoryRepository.save(category);
     }
 
     @Transactional
     public Category updateCategory(Long id, Category categoryDetails) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Category not found with id: " + id));
+                .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("Category not found with id: " + id));
 
         if (!category.getSlug().equals(categoryDetails.getSlug()) && 
             categoryRepository.existsBySlug(categoryDetails.getSlug())) {
             throw new IllegalArgumentException("Category with slug " + categoryDetails.getSlug() + " already exists");
         }
 
+        if (!category.getName().equals(categoryDetails.getName())) {
+            serviceRepository.renameCategory(category.getName(), categoryDetails.getName());
+        }
+
         category.setName(categoryDetails.getName());
         category.setSlug(categoryDetails.getSlug());
         category.setDescription(categoryDetails.getDescription());
         category.setParent(categoryDetails.getParent());
-        category.setIsActive(categoryDetails.getIsActive());
+        if (categoryDetails.getIsActive() != null) {
+            category.setIsActive(categoryDetails.getIsActive());
+        }
 
         return categoryRepository.save(category);
     }
@@ -71,7 +84,7 @@ public class CategoryService {
     @Transactional
     public void deleteCategory(Long id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Category not found with id: " + id));
+                .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("Category not found with id: " + id));
         
         // Soft delete
         category.setIsActive(false);

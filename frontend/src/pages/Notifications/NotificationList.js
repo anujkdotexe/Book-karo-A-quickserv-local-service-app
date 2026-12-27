@@ -4,11 +4,13 @@ import { useModal } from '../../components/Modal/Modal';
 import NotificationModal from '../../components/NotificationModal/NotificationModal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import './NotificationList.css';
+import { getNotificationIcon, formatTimeAgo } from '../../utils/notifications';
 
 const NotificationList = () => {
   const modal = useModal();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
   const [filter, setFilter] = useState('ALL'); // ALL, UNREAD, READ
@@ -18,6 +20,7 @@ const NotificationList = () => {
   const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(false);
       const response = await notificationAPI.getAll(page, 20);
       const data = response.data.data;
       
@@ -28,12 +31,11 @@ const NotificationList = () => {
         setNotifications(data || []);
       }
     } catch (error) {
-      console.error('Error fetching notifications:', error);
-      modal.error('Failed to load notifications');
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
-  }, [page, modal]);
+  }, [page]);
 
   useEffect(() => {
     fetchNotifications();
@@ -54,7 +56,6 @@ const NotificationList = () => {
         n.id === id ? { ...n, isRead: true } : n
       ));
     } catch (error) {
-      console.error('Error marking as read:', error);
     }
   };
 
@@ -94,88 +95,6 @@ const NotificationList = () => {
           modal.error('Failed to delete all notifications');
         }
       }
-    });
-  };
-
-  const getNotificationIcon = (type) => {
-    switch (type) {
-      case 'BOOKING_CREATED':
-      case 'BOOKING_CONFIRMED':
-      case 'BOOKING_COMPLETED':
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-            <line x1="16" y1="2" x2="16" y2="6"></line>
-            <line x1="8" y1="2" x2="8" y2="6"></line>
-            <line x1="3" y1="10" x2="21" y2="10"></line>
-          </svg>
-        );
-      case 'BOOKING_CANCELLED':
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="15" y1="9" x2="9" y2="15"></line>
-            <line x1="9" y1="9" x2="15" y2="15"></line>
-          </svg>
-        );
-      case 'ANNOUNCEMENT':
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-          </svg>
-        );
-      case 'PAYMENT_SUCCESS':
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="20 6 9 17 4 12"></polyline>
-          </svg>
-        );
-      case 'PAYMENT_FAILED':
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="12" y1="8" x2="12" y2="12"></line>
-            <line x1="12" y1="16" x2="12.01" y2="16"></line>
-          </svg>
-        );
-      case 'REFUND_INITIATED':
-      case 'REFUND_COMPLETED':
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="12" y1="1" x2="12" y2="23"></line>
-            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-          </svg>
-        );
-      default:
-        return (
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-          </svg>
-        );
-    }
-  };
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    const now = new Date();
-    const diffMs = now - date;
-    const diffMins = Math.floor(diffMs / 60000);
-    const diffHours = Math.floor(diffMins / 60);
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffMins < 1) return 'Just now';
-    if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
-    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-    
-    return date.toLocaleDateString('en-US', { 
-      year: 'numeric',
-      month: 'short', 
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
     });
   };
 
@@ -225,7 +144,12 @@ const NotificationList = () => {
         </div>
       </div>
 
-      {filteredNotifications.length === 0 ? (
+      {loadError ? (
+        <div className="no-notifications" role="alert">
+          <h2>Could not load notifications</h2>
+          <button type="button" className="btn btn-primary" onClick={() => fetchNotifications()}>Retry</button>
+        </div>
+      ) : filteredNotifications.length === 0 ? (
         <div className="no-notifications">
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -249,12 +173,12 @@ const NotificationList = () => {
                 }}
               >
                 <div className="notification-icon">
-                  {getNotificationIcon(notification.type)}
+                  {getNotificationIcon(notification.type, 24)}
                 </div>
                 <div className="notification-content">
                   <h3>{notification.title}</h3>
                   <p>{notification.message}</p>
-                  <span className="notification-date">{formatDate(notification.createdAt)}</span>
+                  <span className="notification-date">{formatTimeAgo(notification.createdAt)}</span>
                 </div>
                 <div className="notification-item-actions">
                   {!notification.isRead && (

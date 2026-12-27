@@ -10,7 +10,7 @@ $dbHost = if ($env:PGHOST) { $env:PGHOST } else { "localhost" }
 $dbPort = if ($env:PGPORT) { $env:PGPORT } else { "5432" }
 $db = if ($env:PGDATABASE) { $env:PGDATABASE } else { "bookkarodb" }
 $user = if ($env:PGUSER) { $env:PGUSER } else { "postgres" }
-$env:PGPASSWORD = if ($env:PGPASSWORD) { $env:PGPASSWORD } else { "root" }
+if (-not $env:PGPASSWORD) { Write-Host "Set PGPASSWORD before running this script." -ForegroundColor Red; exit 1 }
 $psql = if (Test-Path "C:\Program Files\PostgreSQL\15\bin\psql.exe") { "C:\Program Files\PostgreSQL\15\bin\psql.exe" } else { "psql" }
 $csvPath = if ($env:CSV_PATH) { $env:CSV_PATH } else { "d:\Springboard\csv files" }
 $tempDir = "$csvPath\temp"

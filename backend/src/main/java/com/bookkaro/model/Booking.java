@@ -149,6 +149,7 @@ public class Booking {
         if (bookingReference == null) {
             bookingReference = generateBookingReference();
         }
+        syncLegacySchedule();
         if (serviceNameAtBooking == null && service != null) {
             serviceNameAtBooking = service.getServiceName();
         }
@@ -160,8 +161,18 @@ public class Booking {
         }
     }
 
+    @PreUpdate
+    protected void syncLegacySchedule() {
+        if (scheduledAt != null) {
+            bookingDate = scheduledAt.toLocalDate();
+            bookingTime = scheduledAt.toLocalTime();
+        }
+    }
+
+    // Random part, so bookings made in the same millisecond do not collide
     private String generateBookingReference() {
-        return "BK-" + System.currentTimeMillis();
+        return "BK-" + java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE) + "-"
+                + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase();
     }
 
     /**

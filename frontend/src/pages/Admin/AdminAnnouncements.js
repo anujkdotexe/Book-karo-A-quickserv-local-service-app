@@ -30,9 +30,7 @@ const AdminAnnouncements = () => {
       const response = await contentAPI.getAllAnnouncements();
       setAnnouncements(response.data.data || []);
     } catch (error) {
-      console.error('Error fetching announcements:', error);
       setError(error.response?.data?.message || 'Failed to load announcements');
-      modal.error('Failed to load announcements. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -80,18 +78,18 @@ const AdminAnnouncements = () => {
     if (loading) return; // Prevent double submission
     
     setLoading(true);
+    const payload = { ...formData, startsAt: formData.startsAt || null, endsAt: formData.endsAt || null };
     try {
       if (editingAnnouncement) {
-        await contentAPI.updateAnnouncement(editingAnnouncement.id, formData);
+        await contentAPI.updateAnnouncement(editingAnnouncement.id, payload);
         modal.success('Announcement updated successfully');
       } else {
-        await contentAPI.createAnnouncement(formData);
+        await contentAPI.createAnnouncement(payload);
         modal.success('Announcement created successfully');
       }
       await fetchAnnouncements();
       closeModal();
     } catch (error) {
-      console.error('Error saving announcement:', error);
       modal.error(error.response?.data?.message || 'Failed to save announcement. Please try again.');
     } finally {
       setLoading(false);
@@ -121,7 +119,6 @@ const AdminAnnouncements = () => {
           modal.success('Announcement deleted successfully');
           await fetchAnnouncements();
         } catch (error) {
-          console.error('Error deleting announcement:', error);
           modal.error(error.response?.data?.message || 'Failed to delete announcement');
         }
       }
@@ -133,7 +130,6 @@ const AdminAnnouncements = () => {
       await contentAPI.toggleAnnouncementStatus(id);
       await fetchAnnouncements();
     } catch (error) {
-      console.error('Error toggling announcement status:', error);
       modal.error(error.response?.data?.message || 'Failed to toggle announcement status');
     }
   };
@@ -147,7 +143,6 @@ const AdminAnnouncements = () => {
             await contentAPI.resendAnnouncementNotifications(announcement.id);
             modal.success('Notifications sent successfully');
           } catch (error) {
-            console.error('Error resending notifications:', error);
             modal.error(error.response?.data?.message || 'Failed to send notifications');
           }
         }
@@ -230,7 +225,14 @@ const AdminAnnouncements = () => {
             </tr>
           </thead>
           <tbody>
-            {filteredAnnouncements.length === 0 ? (
+            {error ? (
+              <tr>
+                <td colSpan="9" style={{ textAlign: 'center' }} role="alert">
+                  {error}{' '}
+                  <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>Retry</button>
+                </td>
+              </tr>
+            ) : filteredAnnouncements.length === 0 ? (
               <tr>
                 <td colSpan="9" style={{ textAlign: 'center' }}>
                   No announcements found

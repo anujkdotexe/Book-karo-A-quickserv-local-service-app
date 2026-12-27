@@ -34,4 +34,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     // Platform Analytics methods
     Long countByCreatedAtAfter(LocalDateTime createdAt);
     Long countByLastLoginAfter(LocalDateTime lastLogin);
+
+    @Query("SELECT u FROM User u WHERE LOWER(u.fullName) LIKE LOWER(CONCAT('%', :query, '%')) " +
+           "OR LOWER(u.email) LIKE LOWER(CONCAT('%', :query, '%'))")
+    List<User> searchByNameOrEmail(@Param("query") String query);
 }

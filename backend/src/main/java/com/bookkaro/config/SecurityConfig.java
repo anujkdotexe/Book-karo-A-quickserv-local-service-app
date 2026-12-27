@@ -54,20 +54,23 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
+                        // Completion of an already authorised stream (SSE)
+                        .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ASYNC).permitAll()
                         // Public endpoints
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/api-docs/**", "/swagger-ui/**").permitAll()
-                        .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers("/services/**").permitAll()
                         .requestMatchers("/categories/**").permitAll()
                         .requestMatchers("/faqs/**").permitAll()
                         .requestMatchers("/coupons/**").permitAll() // Public access to coupon endpoints
                         .requestMatchers("/public/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/uploads/profile-pictures/*").permitAll()
                         .requestMatchers("/contact/**").permitAll()
-                        .requestMatchers("/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/reviews/service/**").permitAll() // Public read access to service reviews
-                        .requestMatchers("/settings/shared-settings").permitAll() // Public access to system settings
                         
+                        // Applying to become a vendor is open to any signed-in user
+                        .requestMatchers("/vendor/onboarding").authenticated()
+
                         // Vendor-only endpoints (without /api/v1 prefix since context-path adds it)
                         .requestMatchers("/vendor/**").hasRole("VENDOR")
                         

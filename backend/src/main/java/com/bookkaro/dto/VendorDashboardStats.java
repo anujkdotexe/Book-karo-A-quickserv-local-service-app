@@ -45,6 +45,7 @@ public class VendorDashboardStats {
         private String status;
         private String bookingDate;
         private BigDecimal price;
+        private BigDecimal vendorAmount;
     }
     
     @Data

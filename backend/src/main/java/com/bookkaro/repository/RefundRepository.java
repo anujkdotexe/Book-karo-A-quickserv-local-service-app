@@ -17,6 +17,12 @@ import java.util.Optional;
 public interface RefundRepository extends JpaRepository<Refund, Long> {
     
     Optional<Refund> findByBookingId(Long bookingId);
+
+    // [booking created at, amount] of money returned on bookings that still count as revenue
+    @Query("SELECT r.booking.createdAt, r.amount FROM Refund r " +
+           "WHERE r.status = com.bookkaro.model.Refund$RefundStatus.COMPLETED " +
+           "AND r.booking.status = com.bookkaro.model.Booking$BookingStatus.COMPLETED")
+    List<Object[]> findRefundsOnCompletedBookings();
     
     List<Refund> findByBooking_User_Email(String userEmail);
     

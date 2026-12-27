@@ -19,11 +19,16 @@ export const vendorAPI = {
    * @param {string} status - Optional filter by status (PENDING, CONFIRMED, COMPLETED, CANCELLED)
    * @returns {Promise} List of bookings
    */
-  getBookings: async (status = null) => {
-    const params = status ? { status } : {};
+  getBookings: async (status = null, page = 0, size = 10) => {
+    const params = status ? { status, page, size } : { page, size };
     const response = await api.get('/vendor/bookings', { params });
     return response.data.data;
   },
+
+  getBookingCounts: async () => (await api.get('/vendor/bookings/counts')).data.data,
+
+  replyToReview: async (reviewId, text) =>
+    (await api.post(`/vendor/reviews/${reviewId}/reply`, { response: text })).data.data,
 
   /**
    * Update booking status

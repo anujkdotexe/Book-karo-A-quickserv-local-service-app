@@ -1,10 +1,12 @@
 package com.bookkaro.controller;
 
+import com.bookkaro.exception.BadRequestException;
+import com.bookkaro.exception.ResourceNotFoundException;
+import com.bookkaro.security.CustomUserDetails;
+import com.bookkaro.security.JwtUtil;
 import com.bookkaro.dto.*;
-import com.bookkaro.model.Address;
 import com.bookkaro.model.User;
 import com.bookkaro.model.UserPreference;
-import com.bookkaro.repository.AddressRepository;
 import com.bookkaro.repository.UserRepository;
 import com.bookkaro.repository.UserPreferenceRepository;
 import lombok.RequiredArgsConstructor;
@@ -17,29 +19,30 @@ import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.validation.Valid;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
-import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/users")
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class UserController {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final AddressRepository addressRepository;
+    private final JwtUtil jwtUtil;
     private final UserPreferenceRepository userPreferenceRepository;
+    private final ProfilePictureController profilePictures;
 
     @GetMapping("/profile")
     public ResponseEntity<ApiResponse<UserDto>> getProfile(Authentication authentication) {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         return ResponseEntity.ok(ApiResponse.success("Profile retrieved successfully", convertToDto(user)));
     }
@@ -51,7 +54,7 @@ public class UserController {
         
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         // Update user details - handle both fullName and firstName/lastName
         if (request.getFirstName() != null && request.getLastName() != null) {
@@ -97,11 +100,11 @@ public class UserController {
         
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         // Verify current password
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
-            return ResponseEntity.status(401)
+            return ResponseEntity.badRequest()
                     .body(ApiResponse.error("Current password is incorrect"));
         }
         
@@ -115,15 +118,20 @@ public class UserController {
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.saveAndFlush(user);
 
-        return ResponseEntity.ok(ApiResponse.success("Password changed successfully", null));
+        // Older tokens are now rejected; hand this session a fresh one
+        return ResponseEntity.ok(ApiResponse.success("Password changed successfully",
+                jwtUtil.generateToken(new CustomUserDetails(user))));
     }
 
     @DeleteMapping("/profile")
     public ResponseEntity<ApiResponse<String>> deleteAccount(Authentication authentication) {
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        if (user.isAdmin()) {
+            throw new BadRequestException("Admin accounts cannot be deactivated from the profile page");
+        }
         user.setIsActive(false);
         userRepository.save(user);
 
@@ -156,98 +164,6 @@ public class UserController {
         dto.setCreatedAt(user.getCreatedAt());
         dto.setUpdatedAt(user.getUpdatedAt());
         return dto;
-    }
-    
-    // ==================== ADDRESS MANAGEMENT ====================
-    
-    @GetMapping("/addresses")
-    public ResponseEntity<ApiResponse<List<AddressDto>>> getUserAddresses(Authentication authentication) {
-        User user = getUserFromAuth(authentication);
-        List<Address> addresses = addressRepository.findByUserId(user.getId());
-        List<AddressDto> addressDtos = addresses.stream()
-                .map(this::convertAddressToDto)
-                .collect(Collectors.toList());
-        return ResponseEntity.ok(ApiResponse.success("Addresses retrieved successfully", addressDtos));
-    }
-    
-    @PostMapping("/addresses")
-    @org.springframework.transaction.annotation.Transactional
-    public ResponseEntity<ApiResponse<AddressDto>> addAddress(
-            @Valid @RequestBody AddressRequest request,
-            Authentication authentication) {
-        User user = getUserFromAuth(authentication);
-        
-        // If this is default, unset other default addresses with efficient query
-        if (request.getIsDefault()) {
-            addressRepository.unsetAllDefaultForUser(user.getId());
-        }
-        
-        Address address = Address.builder()
-                .user(user)
-                .addressType(request.getAddressType())
-                .addressLine1(request.getAddressLine1())
-                .addressLine2(request.getAddressLine2())
-                .city(request.getCity())
-                .state(request.getState())
-                .postalCode(request.getPostalCode())
-                .landmark(request.getLandmark())
-                .isDefault(request.getIsDefault())
-                .build();
-        
-        address = addressRepository.save(address);
-        return ResponseEntity.ok(ApiResponse.success("Address added successfully", convertAddressToDto(address)));
-    }
-    
-    @PutMapping("/addresses/{id}")
-    @org.springframework.transaction.annotation.Transactional
-    public ResponseEntity<ApiResponse<AddressDto>> updateAddress(
-            @PathVariable Long id,
-            @Valid @RequestBody AddressRequest request,
-            Authentication authentication) {
-        User user = getUserFromAuth(authentication);
-        
-        Address address = addressRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
-        
-        if (!address.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(403)
-                    .body(ApiResponse.error("You can only update your own addresses"));
-        }
-        
-        // If this is default, unset other default addresses with efficient query
-        if (request.getIsDefault() && !address.getIsDefault()) {
-            addressRepository.unsetDefaultForUser(user.getId(), id);
-        }
-        
-        address.setAddressType(request.getAddressType());
-        address.setAddressLine1(request.getAddressLine1());
-        address.setAddressLine2(request.getAddressLine2());
-        address.setCity(request.getCity());
-        address.setState(request.getState());
-        address.setPostalCode(request.getPostalCode());
-        address.setLandmark(request.getLandmark());
-        address.setIsDefault(request.getIsDefault());
-        
-        address = addressRepository.save(address);
-        return ResponseEntity.ok(ApiResponse.success("Address updated successfully", convertAddressToDto(address)));
-    }
-    
-    @DeleteMapping("/addresses/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteAddress(
-            @PathVariable Long id,
-            Authentication authentication) {
-        User user = getUserFromAuth(authentication);
-        
-        Address address = addressRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
-        
-        if (!address.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(403)
-                    .body(ApiResponse.error("You can only delete your own addresses"));
-        }
-        
-        addressRepository.delete(address);
-        return ResponseEntity.ok(ApiResponse.success("Address deleted successfully", null));
     }
     
     // ==================== USER PREFERENCES ====================
@@ -290,13 +206,6 @@ public class UserController {
                     .body(ApiResponse.error("Please select a file"));
         }
         
-        // Validate file type
-        String contentType = file.getContentType();
-        if (contentType == null || !contentType.startsWith("image/")) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Only image files are allowed"));
-        }
-        
         // Validate file size (max 5MB)
         if (file.getSize() > 5 * 1024 * 1024) {
             return ResponseEntity.badRequest()
@@ -304,53 +213,52 @@ public class UserController {
         }
         
         try {
-            // Create uploads directory if it doesn't exist
-            Path uploadDir = Paths.get("uploads/profile-pictures");
+            // Trust the file's own bytes, not the client's content type or filename
+            String extension = detectImageExtension(file);
+            if (extension == null) {
+                return ResponseEntity.badRequest()
+                        .body(ApiResponse.error("Only JPEG, PNG, GIF or WebP images are allowed"));
+            }
+
+            Path uploadDir = profilePictures.directory();
             Files.createDirectories(uploadDir);
-            
-            // Generate unique filename
-            String originalFilename = file.getOriginalFilename();
-            String extension = originalFilename != null && originalFilename.contains(".") 
-                    ? originalFilename.substring(originalFilename.lastIndexOf(".")) 
-                    : ".jpg";
+
             String filename = "profile_" + user.getId() + "_" + UUID.randomUUID() + extension;
-            
-            // Save file
-            Path filePath = uploadDir.resolve(filename);
-            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
-            
-            // Update user profile picture path
+            try (InputStream in = file.getInputStream()) {
+                Files.copy(in, uploadDir.resolve(filename), StandardCopyOption.REPLACE_EXISTING);
+            }
+
             user.setProfilePicture("/uploads/profile-pictures/" + filename);
             userRepository.save(user);
-            
-            return ResponseEntity.ok(ApiResponse.success("Profile picture uploaded successfully", 
+
+            return ResponseEntity.ok(ApiResponse.success("Profile picture uploaded successfully",
                     "/uploads/profile-pictures/" + filename));
         } catch (IOException e) {
+            log.error("Failed to store profile picture for user {}", user.getId(), e);
             return ResponseEntity.status(500)
-                    .body(ApiResponse.error("Failed to upload file: " + e.getMessage()));
+                    .body(ApiResponse.error("Failed to upload file"));
         }
     }
-    
+
+    private String detectImageExtension(MultipartFile file) throws IOException {
+        byte[] head;
+        try (InputStream in = file.getInputStream()) {
+            head = in.readNBytes(12);
+        }
+        String text = new String(head, StandardCharsets.ISO_8859_1);
+        if (text.startsWith("\u00FF\u00D8\u00FF")) return ".jpg";
+        if (text.startsWith("\u0089PNG\r\n\u001A\n")) return ".png";
+        if (text.startsWith("GIF87a") || text.startsWith("GIF89a")) return ".gif";
+        if (text.startsWith("RIFF") && text.startsWith("WEBP", 8)) return ".webp";
+        return null;
+    }
+
     // Helper methods
     
     private User getUserFromAuth(Authentication authentication) {
         String email = authentication.getName();
         return userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-    }
-    
-    private AddressDto convertAddressToDto(Address address) {
-        return AddressDto.builder()
-                .id(address.getId())
-                .addressType(address.getAddressType())
-                .addressLine1(address.getAddressLine1())
-                .addressLine2(address.getAddressLine2())
-                .city(address.getCity())
-                .state(address.getState())
-                .postalCode(address.getPostalCode())
-                .landmark(address.getLandmark())
-                .isDefault(address.getIsDefault())
-                .build();
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
     }
     
     private UserPreferenceDto convertPreferenceToDto(UserPreference pref) {

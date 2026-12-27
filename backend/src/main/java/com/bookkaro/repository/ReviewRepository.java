@@ -31,6 +31,9 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Optional<Review> findByBookingId(@Param("bookingId") Long bookingId);
 
     Boolean existsByBookingId(Long bookingId);
+
+    @Query("SELECT r.booking.id FROM Review r WHERE r.booking.id IN :bookingIds")
+    List<Long> findReviewedBookingIds(@Param("bookingIds") List<Long> bookingIds);
     
     // New methods for ReviewController
     Boolean existsByUserAndBooking(User user, Booking booking);
@@ -64,4 +67,11 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     Double findAverageRating();
     
     Long countByRating(Integer rating);
+
+    @Query("SELECT r FROM Review r JOIN FETCH r.user JOIN FETCH r.service WHERE r.vendor.id = :vendorId ORDER BY r.createdAt DESC")
+    List<Review> findByVendorIdWithDetails(@Param("vendorId") Long vendorId);
+
+    /** One row of [average rating or null, review count] */
+    @Query("SELECT AVG(r.rating), COUNT(r) FROM Review r WHERE r.vendor.id = :vendorId")
+    List<Object[]> ratingSummaryByVendorId(@Param("vendorId") Long vendorId);
 }

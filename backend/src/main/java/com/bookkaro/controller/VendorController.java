@@ -5,8 +5,8 @@ import com.bookkaro.dto.BookingDto;
 import com.bookkaro.dto.CreateServiceRequest;
 import com.bookkaro.dto.ServiceDto;
 import com.bookkaro.dto.UpdateServiceRequest;
+import com.bookkaro.dto.VendorAvailabilityDto;
 import com.bookkaro.dto.VendorDashboardStats;
-import com.bookkaro.model.Service;
 import com.bookkaro.security.CustomUserDetails;
 import com.bookkaro.service.VendorService;
 import jakarta.validation.Valid;
@@ -67,6 +67,17 @@ public class VendorController {
     }
 
     /**
+     * Number of bookings per status
+     * GET /api/v1/vendor/bookings/counts
+     */
+    @GetMapping("/bookings/counts")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> getBookingCounts(Authentication authentication) {
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        return ResponseEntity.ok(ApiResponse.success("Booking counts retrieved successfully",
+                vendorService.getBookingStatusCounts(userDetails.getId())));
+    }
+
+    /**
      * Update booking status (accept/reject/complete)
      * PUT /api/v1/vendor/bookings/{id}/status
      */
@@ -101,11 +112,11 @@ public class VendorController {
      * POST /api/v1/vendor/services
      */
     @PostMapping("/services")
-    public ResponseEntity<ApiResponse<Service>> createService(
+    public ResponseEntity<ApiResponse<ServiceDto>> createService(
             @Valid @RequestBody CreateServiceRequest request,
             Authentication authentication) {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
-        Service createdService = vendorService.createService(userDetails.getId(), request);
+        ServiceDto createdService = vendorService.createService(userDetails.getId(), request);
         return ResponseEntity.ok(ApiResponse.success("Service created successfully (pending approval)", createdService));
     }
 
@@ -114,12 +125,12 @@ public class VendorController {
      * PUT /api/v1/vendor/services/{id}
      */
     @PutMapping("/services/{id}")
-    public ResponseEntity<ApiResponse<Service>> updateService(
+    public ResponseEntity<ApiResponse<ServiceDto>> updateService(
             @PathVariable Long id,
             @Valid @RequestBody UpdateServiceRequest request,
             Authentication authentication) {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
-        Service updatedService = vendorService.updateService(userDetails.getId(), id, request);
+        ServiceDto updatedService = vendorService.updateService(userDetails.getId(), id, request);
         return ResponseEntity.ok(ApiResponse.success("Service updated successfully", updatedService));
     }
 
@@ -141,60 +152,59 @@ public class VendorController {
      * PUT /api/v1/vendor/services/{id}/toggle
      */
     @PutMapping("/services/{id}/toggle")
-    public ResponseEntity<ApiResponse<Service>> toggleServiceAvailability(
+    public ResponseEntity<ApiResponse<ServiceDto>> toggleServiceAvailability(
             @PathVariable Long id,
             Authentication authentication) {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
-        Service service = vendorService.toggleServiceAvailability(userDetails.getId(), id);
+        ServiceDto service = vendorService.toggleServiceAvailability(userDetails.getId(), id);
         return ResponseEntity.ok(ApiResponse.success("Service availability toggled successfully", service));
     }
 
     /**
-     * Get vendor availabilities
+     * Get the vendor's weekly availability slots
      * GET /api/v1/vendor/availabilities
-     * Returns actual availabilities from database instead of empty list
      */
     @GetMapping("/availabilities")
-    public ResponseEntity<ApiResponse<List<Object>>> getAvailabilities(Authentication authentication) {
+    public ResponseEntity<ApiResponse<List<VendorAvailabilityDto>>> getAvailabilities(Authentication authentication) {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
-        List<Object> availabilities = vendorService.getVendorAvailabilities(userDetails.getId());
-        return ResponseEntity.ok(ApiResponse.success("Availabilities retrieved successfully", availabilities));
+        return ResponseEntity.ok(ApiResponse.success("Availabilities retrieved successfully",
+                vendorService.getVendorAvailabilities(userDetails.getId())));
     }
 
     /**
-     * Create vendor availability (placeholder - feature not yet implemented)
      * POST /api/v1/vendor/availabilities
      */
     @PostMapping("/availabilities")
-    public ResponseEntity<ApiResponse<Object>> createAvailability(
-            @RequestBody Map<String, Object> availabilityData,
+    public ResponseEntity<ApiResponse<VendorAvailabilityDto>> createAvailability(
+            @Valid @RequestBody VendorAvailabilityDto request,
             Authentication authentication) {
-        // Placeholder implementation
-        return ResponseEntity.ok(ApiResponse.success("Availability created successfully", availabilityData));
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        return ResponseEntity.ok(ApiResponse.success("Availability created successfully",
+                vendorService.createAvailability(userDetails.getId(), request)));
     }
 
     /**
-     * Update vendor availability (placeholder - feature not yet implemented)
      * PUT /api/v1/vendor/availabilities/{id}
      */
     @PutMapping("/availabilities/{id}")
-    public ResponseEntity<ApiResponse<Object>> updateAvailability(
+    public ResponseEntity<ApiResponse<VendorAvailabilityDto>> updateAvailability(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> availabilityData,
+            @Valid @RequestBody VendorAvailabilityDto request,
             Authentication authentication) {
-        // Placeholder implementation
-        return ResponseEntity.ok(ApiResponse.success("Availability updated successfully", availabilityData));
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        return ResponseEntity.ok(ApiResponse.success("Availability updated successfully",
+                vendorService.updateAvailability(userDetails.getId(), id, request)));
     }
 
     /**
-     * Delete vendor availability (placeholder - feature not yet implemented)
      * DELETE /api/v1/vendor/availabilities/{id}
      */
     @DeleteMapping("/availabilities/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteAvailability(
             @PathVariable Long id,
             Authentication authentication) {
-        // Placeholder implementation
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        vendorService.deleteAvailability(userDetails.getId(), id);
         return ResponseEntity.ok(ApiResponse.success("Availability deleted successfully", null));
     }
 
@@ -208,5 +218,19 @@ public class VendorController {
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         List<Map<String, Object>> reviews = vendorService.getVendorReviews(userDetails.getId());
         return ResponseEntity.ok(ApiResponse.success("Reviews retrieved successfully", reviews));
+    }
+
+    /**
+     * Reply to a review of one of the vendor's services
+     * POST /api/v1/vendor/reviews/{id}/reply  {"response": "..."}
+     */
+    @PostMapping("/reviews/{id}/reply")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> replyToReview(
+            @PathVariable Long id,
+            @RequestBody Map<String, String> request,
+            Authentication authentication) {
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        return ResponseEntity.ok(ApiResponse.success("Response saved",
+                vendorService.replyToReview(userDetails.getId(), id, request.get("response"))));
     }
 }

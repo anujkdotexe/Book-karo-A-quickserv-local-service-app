@@ -2,9 +2,12 @@ package com.bookkaro.controller;
 
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.model.Coupon;
+import com.bookkaro.model.User;
+import com.bookkaro.repository.UserRepository;
 import com.bookkaro.service.CouponService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -20,6 +23,7 @@ import java.util.Map;
 public class CouponController {
 
     private final CouponService couponService;
+    private final UserRepository userRepository;
 
     /**
      * Get all active coupons
@@ -38,12 +42,18 @@ public class CouponController {
     @PostMapping("/validate")
     public ResponseEntity<ApiResponse<Map<String, Object>>> validateCoupon(
             @RequestBody Map<String, Object> request,
-            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
-        String code = (String) request.get("code");
+            Authentication authentication) {
+        if (!(request.get("code") instanceof String code) || request.get("orderValue") == null) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Coupon code and order value are required"));
+        }
+        // Per user limits apply to the signed in user, never to a client supplied id
+        Long userId = authentication == null ? null
+                : userRepository.findByEmail(authentication.getName()).map(User::getId).orElse(null);
         BigDecimal orderValue = new BigDecimal(request.get("orderValue").toString());
         
         CouponService.CouponValidationResult result = couponService.validateCoupon(
-            code, orderValue, userId != null ? userId : 0L
+            code, orderValue, userId
         );
         
         if (result.isValid()) {

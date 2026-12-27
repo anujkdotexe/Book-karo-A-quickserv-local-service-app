@@ -13,6 +13,10 @@ const VendorReviews = () => {
   const [error, setError] = useState(null);
   const [filterRating, setFilterRating] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [replyText, setReplyText] = useState('');
+  const [replyError, setReplyError] = useState('');
+  const [savingReply, setSavingReply] = useState(false);
 
   useEffect(() => {
     loadReviews();
@@ -32,6 +36,28 @@ const VendorReviews = () => {
       setError(err.response?.data?.message || 'Failed to load reviews');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const startReply = (review) => {
+    setReplyingTo(review.id);
+    setReplyText(review.vendorResponse || '');
+    setReplyError('');
+  };
+
+  const submitReply = async (e) => {
+    e.preventDefault();
+    if (!replyText.trim()) return;
+    setSavingReply(true);
+    setReplyError('');
+    try {
+      const updated = await vendorAPI.replyToReview(replyingTo, replyText.trim());
+      setReviews(prev => prev.map(r => (r.id === updated.id ? updated : r)));
+      setReplyingTo(null);
+    } catch (err) {
+      setReplyError(err.response?.data?.message || 'Failed to save your response');
+    } finally {
+      setSavingReply(false);
     }
   };
 
@@ -245,6 +271,35 @@ const VendorReviews = () => {
               {review.comment && (
                 <div className="review-comment">
                   <p>{review.comment}</p>
+                </div>
+              )}
+
+              {replyingTo === review.id ? (
+                <form className="review-reply" onSubmit={submitReply}>
+                  <textarea
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    aria-label="Your response"
+                    rows="3"
+                    maxLength={1000}
+                    required
+                  />
+                  {replyError && <p className="reply-error" role="alert">{replyError}</p>}
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={savingReply}>
+                    {savingReply ? 'Saving...' : 'Save Response'}
+                  </button>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setReplyingTo(null)} disabled={savingReply}>
+                    Cancel
+                  </button>
+                </form>
+              ) : (
+                <div className="review-reply">
+                  {review.vendorResponse && (
+                    <p><strong>Your response:</strong> {review.vendorResponse}</p>
+                  )}
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => startReply(review)}>
+                    {review.vendorResponse ? 'Edit Response' : 'Reply'}
+                  </button>
                 </div>
               )}
             </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { vendorAPI } from '../../services/vendorAPI';
+import { categoryAPI } from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import { useModal } from '../../components/Modal/Modal';
@@ -7,6 +8,7 @@ import './VendorServices.css';
 
 const VendorServices = () => {
   const [services, setServices] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showModal, setShowModal] = useState(false);
@@ -14,7 +16,7 @@ const VendorServices = () => {
   const [formData, setFormData] = useState({
     serviceName: '',
     description: '',
-    category: 'PLUMBING',
+    categoryId: '',
     price: '',
     durationMinutes: '',
     city: '',
@@ -22,24 +24,23 @@ const VendorServices = () => {
   });
   const modal = useModal();
 
-  // Category name to ID mapping (based on common categories)
-  // These IDs should match the categories table in the database
-  const CATEGORY_MAP = {
-    'PLUMBING': 1,
-    'ELECTRICAL': 2,
-    'CLEANING': 3,
-    'CARPENTRY': 4,
-    'PAINTING': 5,
-    'PEST_CONTROL': 6,
-    'APPLIANCE_REPAIR': 7,
-    'AC_REPAIR': 8,
-    'SALON': 9,
-    'PHOTOGRAPHY': 10
-  };
-
   useEffect(() => {
     loadServices();
+    loadCategories();
   }, []);
+
+  const loadCategories = async () => {
+    try {
+      const response = await categoryAPI.getAll();
+      setCategories(response.data.data || []);
+    } catch (err) {
+      modal.error('Failed to load categories. Please refresh before adding or editing a service.');
+    }
+  };
+
+  // The service DTO carries the category name, the request needs its ID
+  const findCategoryId = (name) =>
+    categories.find((cat) => cat.name.toLowerCase() === name?.toLowerCase())?.id || '';
 
   const loadServices = async () => {
     try {
@@ -61,7 +62,7 @@ const VendorServices = () => {
       setFormData({
         serviceName: service.serviceName,
         description: service.description,
-        category: service.category,
+        categoryId: findCategoryId(service.category),
         price: service.price,
         durationMinutes: service.durationMinutes,
         city: service.city || '',
@@ -72,7 +73,7 @@ const VendorServices = () => {
       setFormData({
         serviceName: '',
         description: '',
-        category: 'PLUMBING',
+        categoryId: '',
         price: '',
         durationMinutes: '',
         city: '',
@@ -94,6 +95,10 @@ const VendorServices = () => {
       errors.serviceName = 'Service name is required';
     }
     
+    if (!formData.categoryId) {
+      errors.categoryId = 'Category is required';
+    }
+
     if (!formData.price || parseFloat(formData.price) <= 0) {
       errors.price = 'Price must be greater than 0';
     }
@@ -119,7 +124,7 @@ const VendorServices = () => {
     // Validate form
     const validationErrors = validateServiceForm();
     if (Object.keys(validationErrors).length > 0) {
-      modal.error('Validation errors: ' + Object.values(validationErrors).join(', '));
+      modal.error(Object.values(validationErrors).join(', '));
       return;
     }
     
@@ -129,7 +134,7 @@ const VendorServices = () => {
         const updateData = {
           serviceName: formData.serviceName,
           description: formData.description,
-          categoryId: CATEGORY_MAP[formData.category],
+          categoryId: Number(formData.categoryId),
           price: parseFloat(formData.price),
           city: formData.city,
           estimatedDuration: parseInt(formData.durationMinutes),
@@ -142,7 +147,7 @@ const VendorServices = () => {
         const createData = {
           serviceName: formData.serviceName,
           description: formData.description,
-          categoryId: CATEGORY_MAP[formData.category],
+          categoryId: Number(formData.categoryId),
           price: parseFloat(formData.price),
           city: formData.city,
           estimatedDuration: parseInt(formData.durationMinutes),
@@ -295,14 +300,15 @@ const VendorServices = () => {
           <div className="modal-content" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editingService ? 'Edit Service' : 'Add New Service'}</h2>
-              <button onClick={handleCloseModal} className="close-btn">&times;</button>
+              <button onClick={handleCloseModal} className="close-btn" aria-label="Close">&times;</button>
             </div>
             
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label>Service Name *</label>
+                <label htmlFor="vendor-name">Service Name *</label>
                 <input
                   type="text"
+                  id="vendor-name"
                   value={formData.serviceName}
                   onChange={e => setFormData({...formData, serviceName: e.target.value})}
                   required
@@ -310,8 +316,9 @@ const VendorServices = () => {
               </div>
 
               <div className="form-group">
-                <label>Description *</label>
+                <label htmlFor="vendor-description">Description *</label>
                 <textarea
+                  id="vendor-description"
                   value={formData.description}
                   onChange={e => setFormData({...formData, description: e.target.value})}
                   rows="4"
@@ -321,29 +328,25 @@ const VendorServices = () => {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Category *</label>
+                  <label htmlFor="vendor-category">Category *</label>
                   <select
-                    value={formData.category}
-                    onChange={e => setFormData({...formData, category: e.target.value})}
+                    id="vendor-category"
+                    value={formData.categoryId}
+                    onChange={e => setFormData({...formData, categoryId: e.target.value})}
                     required
                   >
-                    <option value="PLUMBING">Plumbing</option>
-                    <option value="ELECTRICAL">Electrical</option>
-                    <option value="CLEANING">Cleaning</option>
-                    <option value="CARPENTRY">Carpentry</option>
-                    <option value="PAINTING">Painting</option>
-                    <option value="PEST_CONTROL">Pest Control</option>
-                    <option value="APPLIANCE_REPAIR">Appliance Repair</option>
-                    <option value="AC_REPAIR">AC Repair</option>
-                    <option value="SALON">Salon</option>
-                    <option value="PHOTOGRAPHY">Photography</option>
+                    <option value="">Select a category</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
                   </select>
                 </div>
 
                 <div className="form-group">
-                  <label>City/Location *</label>
+                  <label htmlFor="vendor-city">City/Location *</label>
                   <input
                     type="text"
+                    id="vendor-city"
                     value={formData.city}
                     onChange={e => setFormData({...formData, city: e.target.value})}
                     placeholder="e.g., Mumbai, Delhi, Bangalore"
@@ -354,9 +357,10 @@ const VendorServices = () => {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label>Price (Rs.) *</label>
+                  <label htmlFor="vendor-price">Price (Rs.) *</label>
                   <input
                     type="number"
+                    id="vendor-price"
                     value={formData.price}
                     onChange={e => setFormData({...formData, price: e.target.value})}
                     min="1"
@@ -383,9 +387,10 @@ const VendorServices = () => {
               </div>
 
               <div className="form-group">
-                <label>Duration (minutes) *</label>
+                <label htmlFor="vendor-duration">Duration (minutes) *</label>
                 <input
                   type="number"
+                  id="vendor-duration"
                   value={formData.durationMinutes}
                   onChange={e => setFormData({...formData, durationMinutes: e.target.value})}
                   min="15"

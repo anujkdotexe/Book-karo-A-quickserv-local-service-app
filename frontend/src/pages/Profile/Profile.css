@@ -453,3 +453,29 @@
   }
 }
 
+
+.profile-picture {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.profile-picture img,
+.profile-picture-placeholder {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+}
+
+.profile-picture img {
+  object-fit: cover;
+}
+
+.profile-picture-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f3f4f6;
+  color: #9ca3af;
+}

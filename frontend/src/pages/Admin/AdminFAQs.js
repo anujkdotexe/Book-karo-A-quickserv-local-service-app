@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../../services/api';
+import { useModal } from '../../components/Modal/Modal';
 import './AdminFAQs.css';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace('/api/v1', '') : 'http://localhost:8081';
 
 const AdminFAQs = () => {
   const [faqs, setFaqs] = useState([]);
@@ -19,6 +18,8 @@ const AdminFAQs = () => {
   });
 
   const [categories, setCategories] = useState([]);
+  const [loadError, setLoadError] = useState('');
+  const modal = useModal();
 
   useEffect(() => {
     fetchFAQs();
@@ -32,14 +33,12 @@ const AdminFAQs = () => {
 
   const fetchFAQs = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_BASE_URL}/api/v1/admin/content/faqs`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      setFaqs(response.data.data);
+      const response = await api.get('/admin/content/faqs');
+      setFaqs(response.data.data || []);
+      setLoadError('');
       setLoading(false);
     } catch (error) {
-      console.error('Error fetching FAQs:', error);
+      setLoadError(error.response?.data?.message || 'Failed to load FAQs.');
       setLoading(false);
     }
   };
@@ -57,27 +56,27 @@ const AdminFAQs = () => {
     
     // Validate form
     if (!formData.question.trim()) {
-      alert('Question is required');
+      modal.error('Question is required');
       return;
     }
     if (formData.question.trim().length < 10) {
-      alert('Question must be at least 10 characters');
+      modal.error('Question must be at least 10 characters');
       return;
     }
     if (!formData.answer.trim()) {
-      alert('Answer is required');
+      modal.error('Answer is required');
       return;
     }
     if (formData.answer.trim().length < 20) {
-      alert('Answer must be at least 20 characters');
+      modal.error('Answer must be at least 20 characters');
       return;
     }
     if (!formData.category.trim()) {
-      alert('Category is required');
+      modal.error('Category is required');
       return;
     }
     if (formData.displayOrder < 1) {
-      alert('Display order must be at least 1');
+      modal.error('Display order must be at least 1');
       return;
     }
     
@@ -85,23 +84,18 @@ const AdminFAQs = () => {
     
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
       if (editingFAQ) {
-        await axios.put(
-          `${API_BASE_URL}/api/v1/admin/content/faqs/${editingFAQ.id}`,
-          formData,
-          { headers: { Authorization: `Bearer ${token}` } }
+        await api.put(
+          `/admin/content/faqs/${editingFAQ.id}`,
+          formData
         );
       } else {
-        await axios.post(`${API_BASE_URL}/api/v1/admin/content/faqs`, formData, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        await api.post('/admin/content/faqs', formData);
       }
       fetchFAQs();
       closeModal();
     } catch (error) {
-      console.error('Error saving FAQ:', error);
-      alert(error.response?.data?.message || 'Failed to save FAQ. Please try again.');
+      modal.error(error.response?.data?.message || 'Failed to save FAQ. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -120,30 +114,26 @@ const AdminFAQs = () => {
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('Are you sure you want to delete this FAQ?')) {
-      try {
-        const token = localStorage.getItem('token');
-        await axios.delete(`${API_BASE_URL}/api/v1/admin/content/faqs/${id}`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+    modal.confirm('Are you sure you want to delete this FAQ?', {
+      title: 'Delete FAQ',
+      confirmText: 'Delete',
+      onConfirm: async () => {
+        try {
+        await api.delete(`/admin/content/faqs/${id}`);
         fetchFAQs();
-      } catch (error) {
-        console.error('Error deleting FAQ:', error);
-        alert('Failed to delete FAQ');
+        } catch (error) {
+          modal.error('Failed to delete FAQ');
+        }
       }
-    }
+    });
   };
 
   const handleToggleStatus = async (id) => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.put(`${API_BASE_URL}/api/v1/admin/content/faqs/${id}/toggle`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      await api.put(`/admin/content/faqs/${id}/toggle`, {});
       fetchFAQs();
     } catch (error) {
-      console.error('Error toggling FAQ status:', error);
-      alert('Failed to toggle FAQ status');
+      modal.error('Failed to toggle FAQ status');
     }
   };
 
@@ -188,6 +178,12 @@ const AdminFAQs = () => {
           + Create FAQ
         </button>
       </div>
+
+      {loadError && (
+        <div className="error-message" role="alert">
+          {loadError} <button type="button" onClick={fetchFAQs}>Retry</button>
+        </div>
+      )}
 
       <div className="faqs-filters">
         <label>
@@ -295,11 +291,20 @@ const AdminFAQs = () => {
               <div className="form-row">
                 <div className="form-group">
                   <label>Category *</label>
-                  <select name="category" value={formData.category} onChange={handleInputChange} required>
+                  <input
+                    type="text"
+                    name="category"
+                    list="faq-categories"
+                    value={formData.category}
+                    onChange={handleInputChange}
+                    required
+                    placeholder="Pick or type a category"
+                  />
+                  <datalist id="faq-categories">
                     {categories.map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
+                      <option key={cat} value={cat} />
                     ))}
-                  </select>
+                  </datalist>
                 </div>
 
                 <div className="form-group">

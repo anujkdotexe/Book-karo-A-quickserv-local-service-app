@@ -7,6 +7,8 @@ import Navbar from './components/Navbar/Navbar';
 import Footer from './components/Footer/Footer';
 import ErrorBoundary from './components/ErrorBoundary/ErrorBoundary';
 import AppRoutes from './components/AppRoutes/AppRoutes';
+import ServerStatus from './components/ServerStatus/ServerStatus';
+import { Announcements } from './components/SiteContent/SiteContent';
 import NavigationServiceProvider from './components/NavigationServiceProvider/NavigationServiceProvider';
 
 // Utils
@@ -30,10 +32,12 @@ function App() {
                 <NavigationServiceProvider>
                   <div className="app">
                     <Navbar />
-                    <main className="main-content">
+                    <main className="main-content" id="main-content">
+                      <Announcements />
                       <AppRoutes />
                     </main>
                     <Footer />
+                    <ServerStatus />
                   </div>
                 </NavigationServiceProvider>
               </Router>

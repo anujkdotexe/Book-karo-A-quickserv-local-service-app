@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { adminAPI } from '../../services/adminAPI';
 import { useModal } from '../../components/Modal/Modal';
@@ -9,128 +9,52 @@ import './AdminVendors.css';
 const AdminVendors = () => {
   const location = useLocation();
   const [vendors, setVendors] = useState([]);
-  const [pendingVendors, setPendingVendors] = useState([]);
-  const [approvedVendors, setApprovedVendors] = useState([]);
-  const [suspendedVendors, setSuspendedVendors] = useState([]);
-  const [rejectedVendors, setRejectedVendors] = useState([]);
+  const [totalPages, setTotalPages] = useState(0);
+  const [counts, setCounts] = useState({ ALL: 0, PENDING: 0, APPROVED: 0, SUSPENDED: 0, REJECTED: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [currentPage, setCurrentPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const [totalVendors, setTotalVendors] = useState(0);
   const [activeTab, setActiveTab] = useState(location.state?.filter === 'PENDING' ? 'pending' : 'all');
   const modal = useModal();
+  const latestRequest = useRef(0);
 
+  // One page of the active tab, plus the counts for the tab labels
   const loadVendors = useCallback(async () => {
+    // Ignore responses that arrive after the tab or page has changed
+    const request = ++latestRequest.current;
     try {
       setLoading(true);
       setError(null);
-      const data = await adminAPI.getAllVendors(currentPage, 20);
+      const status = activeTab === 'all' ? null : activeTab.toUpperCase();
+      const [data, countData] = await Promise.all([
+        adminAPI.getAllVendors(currentPage, 20, status),
+        adminAPI.getVendorCounts()
+      ]);
+      if (request !== latestRequest.current) return;
       setVendors(data.content || []);
       setTotalPages(data.totalPages || 0);
-      setTotalVendors(data.totalElements || 0);
+      setCounts(countData);
+      // The last item on this page was just moved to another status
+      if (currentPage > 0 && !data.content?.length) setCurrentPage(currentPage - 1);
     } catch (err) {
+      if (request !== latestRequest.current) return;
       setError(err.response?.data?.message || 'Failed to load vendors. Please try again.');
-      setVendors([]);
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
-  }, [currentPage]);
-
-  const loadPendingVendors = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await adminAPI.getPendingVendors();
-      setPendingVendors(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load pending vendors. Please try again.');
-      setPendingVendors([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadApprovedVendors = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await adminAPI.getAllVendors(0, 1000); // Get all to filter approved
-      const approved = (data.content || []).filter(v => v.approvalStatus === 'APPROVED');
-      setApprovedVendors(approved);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load approved vendors. Please try again.');
-      setApprovedVendors([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadSuspendedVendors = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await adminAPI.getAllVendors(0, 1000); // Get all to filter suspended
-      const suspended = (data.content || []).filter(v => v.approvalStatus === 'SUSPENDED');
-      setSuspendedVendors(suspended);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load suspended vendors. Please try again.');
-      setSuspendedVendors([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const loadRejectedVendors = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await adminAPI.getAllVendors(0, 1000); // Get all to filter rejected
-      const rejected = (data.content || []).filter(v => v.approvalStatus === 'REJECTED');
-      setRejectedVendors(rejected);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Failed to load rejected vendors. Please try again.');
-      setRejectedVendors([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []); // Removed unused 'modal' dependency
-
-  // Load counts for all categories on initial page load
-  useEffect(() => {
-    const loadAllCounts = async () => {
-      try {
-        const [allData, pendingData] = await Promise.all([
-          adminAPI.getAllVendors(0, 1000),
-          adminAPI.getPendingVendors()
-        ]);
-        
-        const allVendors = allData.content || [];
-        setPendingVendors(Array.isArray(pendingData) ? pendingData : []);
-        setApprovedVendors(allVendors.filter(v => v.approvalStatus === 'APPROVED'));
-        setSuspendedVendors(allVendors.filter(v => v.approvalStatus === 'SUSPENDED'));
-        setRejectedVendors(allVendors.filter(v => v.approvalStatus === 'REJECTED'));
-      } catch (err) {
-        console.error('Failed to load vendor counts:', err);
-      }
-    };
-    
-    loadAllCounts();
-  }, []);
+  }, [activeTab, currentPage]);
 
   useEffect(() => {
-    if (activeTab === 'pending') {
-      loadPendingVendors();
-    } else if (activeTab === 'approved') {
-      loadApprovedVendors();
-    } else if (activeTab === 'suspended') {
-      loadSuspendedVendors();
-    } else if (activeTab === 'rejected') {
-      loadRejectedVendors();
-    } else {
-      loadVendors();
-    }
-  }, [activeTab, currentPage, loadVendors, loadPendingVendors, loadApprovedVendors, loadSuspendedVendors, loadRejectedVendors]);
+    loadVendors();
+  }, [loadVendors]);
+
+  const selectTab = (tab) => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    setCurrentPage(0);
+    setVendors([]);
+    setLoading(true);
+  };
 
   const handleApprove = async (vendorId) => {
     modal.confirm(
@@ -142,11 +66,7 @@ const AdminVendors = () => {
           try {
             await adminAPI.approveVendor(vendorId);
             modal.success('Vendor approved successfully');
-            if (activeTab === 'pending') {
-              loadPendingVendors();
-            } else {
-              loadVendors();
-            }
+            loadVendors();
           } catch (err) {
             modal.error(err.response?.data?.message || 'Failed to approve vendor');
           }
@@ -172,20 +92,11 @@ const AdminVendors = () => {
             cancelText: 'No, Cancel',
             onConfirm: async () => {
               try {
-                setLoading(true);
                 await adminAPI.rejectVendor(vendorId, reason);
                 modal.success('Vendor rejected successfully');
-                // Reload appropriate vendor list
-                if (activeTab === 'pending') {
-                  await loadPendingVendors();
-                } else {
-                  await loadVendors();
-                }
+                loadVendors();
               } catch (err) {
-                console.error('Vendor rejection error:', err);
                 modal.error(err.response?.data?.message || 'Failed to reject vendor. Please try again.');
-              } finally {
-                setLoading(false);
               }
             }
           }
@@ -214,7 +125,6 @@ const AdminVendors = () => {
                 await adminAPI.suspendVendor(vendorId, reason);
                 modal.success('Vendor suspended successfully');
                 loadVendors();
-                loadSuspendedVendors(); // Refresh suspended list
               } catch (err) {
                 modal.error(err.response?.data?.message || 'Failed to suspend vendor');
               }
@@ -236,7 +146,6 @@ const AdminVendors = () => {
             await adminAPI.reactivateVendor(vendorId);
             modal.success('Vendor reactivated successfully');
             loadVendors();
-            loadSuspendedVendors(); // Refresh suspended list
           } catch (err) {
             modal.error(err.response?.data?.message || 'Failed to reactivate vendor');
           }
@@ -245,26 +154,16 @@ const AdminVendors = () => {
     );
   };
 
-  const displayVendors = activeTab === 'pending' ? pendingVendors : 
-                         (activeTab === 'approved' ? approvedVendors : 
-                         (activeTab === 'suspended' ? suspendedVendors : 
-                         (activeTab === 'rejected' ? rejectedVendors : vendors)));
-
-  if (loading && displayVendors.length === 0) {
+  if (loading && vendors.length === 0) {
     return <LoadingSpinner message="Loading vendors..." fullScreen />;
   }
 
-  if (error && displayVendors.length === 0) {
+  if (error && vendors.length === 0) {
     return (
       <ErrorModal
         title="Failed to Load Vendors"
         message={error}
-        onRefresh={() => {
-          if (activeTab === 'pending') loadPendingVendors();
-          else if (activeTab === 'suspended') loadSuspendedVendors();
-          else if (activeTab === 'rejected') loadRejectedVendors();
-          else loadVendors();
-        }}
+        onRefresh={loadVendors}
         onClose={() => setError(null)}
       />
     );
@@ -282,45 +181,45 @@ const AdminVendors = () => {
       <div className="tabs">
         <button
           className={`tab ${activeTab === 'all' ? 'active' : ''}`}
-          onClick={() => setActiveTab('all')}
+          onClick={() => selectTab('all')}
         >
-          All Vendors ({totalVendors})
+          All Vendors ({counts.ALL})
         </button>
         <button
           className={`tab ${activeTab === 'pending' ? 'active' : ''}`}
-          onClick={() => setActiveTab('pending')}
+          onClick={() => selectTab('pending')}
         >
-          Pending Approvals ({pendingVendors.length})
+          Pending Approvals ({counts.PENDING})
         </button>
         <button
           className={`tab ${activeTab === 'approved' ? 'active' : ''}`}
-          onClick={() => setActiveTab('approved')}
+          onClick={() => selectTab('approved')}
         >
-          Approved ({approvedVendors.length})
+          Approved ({counts.APPROVED})
         </button>
         <button
           className={`tab ${activeTab === 'suspended' ? 'active' : ''}`}
-          onClick={() => setActiveTab('suspended')}
+          onClick={() => selectTab('suspended')}
         >
-          Suspended ({suspendedVendors.length})
+          Suspended ({counts.SUSPENDED})
         </button>
         <button
           className={`tab ${activeTab === 'rejected' ? 'active' : ''}`}
-          onClick={() => setActiveTab('rejected')}
+          onClick={() => selectTab('rejected')}
         >
-          Rejected ({rejectedVendors.length})
+          Rejected ({counts.REJECTED})
         </button>
       </div>
 
       {error && <div className="error-message">{error}</div>}
 
-      {!displayVendors || displayVendors.length === 0 ? (
+      {vendors.length === 0 ? (
         <div className="empty-state">
           <p>No {activeTab === 'all' ? '' : activeTab + ' '}vendors found.</p>
         </div>
       ) : (
         <div className="vendors-grid">
-          {displayVendors.map(vendor => (
+          {vendors.map(vendor => (
             <div key={vendor.id} className="vendor-card">
               <div className="vendor-header">
                 <div>
@@ -335,15 +234,15 @@ const AdminVendors = () => {
               <div className="vendor-details">
                 <div className="detail-item">
                   <span className="detail-label">Owner:</span>
-                  <span>{vendor.ownerName}</span>
+                  <span>{vendor.contactPerson}</span>
                 </div>
                 <div className="detail-item">
                   <span className="detail-label">Contact:</span>
-                  <span>{vendor.contactEmail}</span>
+                  <span>{vendor.email}</span>
                 </div>
                 <div className="detail-item">
                   <span className="detail-label">Phone:</span>
-                  <span>{vendor.contactPhone}</span>
+                  <span>{vendor.phone}</span>
                 </div>
                 <div className="detail-item">
                   <span className="detail-label">Location:</span>
@@ -365,10 +264,10 @@ const AdminVendors = () => {
                 <p className="vendor-description">{vendor.description}</p>
               )}
 
-              {vendor.rejectionReason && (
+              {vendor.approvalReason && vendor.approvalStatus !== 'APPROVED' && (
                 <div className="rejection-reason">
-                  <strong>Rejection Reason:</strong>
-                  <p>{vendor.rejectionReason}</p>
+                  <strong>Reason:</strong>
+                  <p>{vendor.approvalReason}</p>
                 </div>
               )}
 
@@ -399,7 +298,7 @@ const AdminVendors = () => {
         </div>
       )}
 
-      {activeTab === 'all' && totalPages > 1 && (
+      {totalPages > 1 && (
         <div className="pagination">
           <button
             onClick={() => setCurrentPage(p => Math.max(0, p - 1))}
@@ -413,7 +312,7 @@ const AdminVendors = () => {
           </span>
           <button
             onClick={() => setCurrentPage(p => Math.min(totalPages - 1, p + 1))}
-            disabled={currentPage === totalPages - 1}
+            disabled={currentPage >= totalPages - 1}
             className="btn btn-outline"
           >
             Next

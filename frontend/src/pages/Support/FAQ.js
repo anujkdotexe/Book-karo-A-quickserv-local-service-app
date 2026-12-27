@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import { Link, useSearchParams } from 'react-router-dom';
+import api from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import './Support.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081/api/v1';
-
 const FAQ = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const query = searchParams.get('q') || '';
   const [openIndex, setOpenIndex] = useState(null);
   const [faqs, setFaqs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -18,7 +19,7 @@ const FAQ = () => {
   const fetchFAQs = async () => {
     try {
       setLoading(true);
-      const response = await axios.get(`${API_BASE_URL}/public/content/faqs`);
+      const response = await api.get('/public/content/faqs');
       const faqData = response.data.data;
       
       // Group FAQs by category
@@ -42,7 +43,6 @@ const FAQ = () => {
       setFaqs(categorizedFaqs);
       setLoading(false);
     } catch (err) {
-      console.error('Error fetching FAQs:', err);
       setError('Failed to load FAQs. Please try again later.');
       setLoading(false);
     }
@@ -52,6 +52,15 @@ const FAQ = () => {
     const index = `${categoryIndex}-${questionIndex}`;
     setOpenIndex(openIndex === index ? null : index);
   };
+
+  const term = query.trim().toLowerCase();
+  const visibleFaqs = faqs
+    .map((category) => ({
+      ...category,
+      questions: category.questions.filter((faq) =>
+        !term || `${faq.question} ${faq.answer}`.toLowerCase().includes(term))
+    }))
+    .filter((category) => category.questions.length > 0);
 
   if (loading) {
     return <LoadingSpinner message="Loading FAQs..." fullScreen />;
@@ -79,8 +88,16 @@ const FAQ = () => {
             <p>Find answers to common questions about BOOK-KARO services</p>
           </div>
 
+          {query && (
+            <p>
+              Showing results for "{query}".{' '}
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => setSearchParams({})}>Show all</button>
+              {visibleFaqs.length === 0 && ' No FAQs match.'}
+            </p>
+          )}
+
           <div className="faq-container">
-            {faqs.map((category, catIndex) => (
+            {visibleFaqs.map((category, catIndex) => (
               <div key={catIndex} className="faq-category">
                 <h2 className="faq-category-title">{category.category}</h2>
                 <div className="faq-list">
@@ -122,7 +139,7 @@ const FAQ = () => {
           </div>
 
           <div className="support-footer">
-            <p>Still have questions? <a href="/contact">Contact our support team</a></p>
+            <p>Still have questions? <Link to="/contact">Contact our support team</Link></p>
           </div>
         </div>
       </div>

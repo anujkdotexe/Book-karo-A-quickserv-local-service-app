@@ -6,6 +6,7 @@ import './AdminAuditLogs.css';
 const AdminAuditLogs = () => {
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filter, setFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortDir, setSortDir] = useState('DESC');
@@ -18,6 +19,7 @@ const AdminAuditLogs = () => {
   const fetchAuditLogs = async () => {
     try {
       setLoading(true);
+      setLoadError(false);
       const params = { 
         sortBy, 
         sortDir,
@@ -32,9 +34,8 @@ const AdminAuditLogs = () => {
       const logsArray = data?.content || [];
       setLogs(Array.isArray(logsArray) ? logsArray : []);
     } catch (err) {
-      console.error('Error fetching audit logs:', err);
-      modal.error('Failed to load audit logs');
-      setLogs([]); // Set empty array on error
+      setLoadError(true);
+      setLogs([]);
     } finally {
       setLoading(false);
     }
@@ -151,7 +152,12 @@ const AdminAuditLogs = () => {
         </div>
       </div>
 
-      {logs.length === 0 ? (
+      {loadError ? (
+        <div className="empty-state" role="alert">
+          <p>Failed to load audit logs.</p>
+          <button type="button" className="btn btn-primary" onClick={fetchAuditLogs}>Retry</button>
+        </div>
+      ) : logs.length === 0 ? (
         <div className="empty-state">
           <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>

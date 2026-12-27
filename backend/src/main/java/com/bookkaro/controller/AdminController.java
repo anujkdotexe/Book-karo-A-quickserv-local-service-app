@@ -1,5 +1,8 @@
 package com.bookkaro.controller;
 
+import com.bookkaro.security.SecurityUtils;
+import com.bookkaro.service.AuditLogService;
+import org.springframework.data.domain.Sort;
 import com.bookkaro.dto.AdminDashboardStats;
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.dto.BookingDto;
@@ -35,6 +38,8 @@ public class AdminController {
 
     private final AdminService adminService;
     private final CSVImportService csvImportService;
+    private final AuditLogService auditLogService;
+    private final com.bookkaro.service.BookingService bookingService;
 
     /**
      * Get admin dashboard statistics
@@ -78,26 +83,7 @@ public class AdminController {
             @RequestParam(defaultValue = "20") int size) {
         Pageable pageable = PageRequest.of(page, size);
         Page<User> users = adminService.getAllUsers(pageable);
-        Page<UserDto> userDtos = users.map(user -> {
-            UserDto dto = new UserDto();
-            dto.setId(user.getId());
-            dto.setEmail(user.getEmail());
-            dto.setFullName(user.getFirstName() + " " + user.getLastName());
-            dto.setFirstName(user.getFirstName());
-            dto.setLastName(user.getLastName());
-            dto.setPhone(user.getPhone());
-            dto.setAddress(user.getAddress());
-            dto.setCity(user.getCity());
-            dto.setState(user.getState());
-            dto.setPostalCode(user.getPostalCode());
-            dto.setLatitude(user.getLatitude());
-            dto.setLongitude(user.getLongitude());
-            dto.setRole(user.getRole() != null ? user.getRole().name() : null);
-            dto.setIsActive(user.getIsActive());
-            dto.setCreatedAt(user.getCreatedAt());
-            dto.setUpdatedAt(user.getUpdatedAt());
-            return dto;
-        });
+        Page<UserDto> userDtos = users.map(UserDto::fromEntity);
         PagedResponse<UserDto> pagedResponse = PagedResponse.from(userDtos);
         return ResponseEntity.ok(ApiResponse.success("Users retrieved successfully", pagedResponse));
     }
@@ -107,8 +93,10 @@ public class AdminController {
      * GET /api/v1/admin/users/search?q=john
      */
     @GetMapping("/users/search")
-    public ResponseEntity<ApiResponse<List<User>>> searchUsers(@RequestParam String q) {
-        List<User> users = adminService.searchUsers(q);
+    public ResponseEntity<ApiResponse<List<UserDto>>> searchUsers(@RequestParam String q) {
+        List<UserDto> users = adminService.searchUsers(q).stream()
+                .map(UserDto::fromEntity)
+                .collect(java.util.stream.Collectors.toList());
         return ResponseEntity.ok(ApiResponse.success("Search results retrieved successfully", users));
     }
 
@@ -117,12 +105,16 @@ public class AdminController {
      * PUT /api/v1/admin/users/{id}/role
      */
     @PutMapping("/users/{id}/role")
-    public ResponseEntity<ApiResponse<User>> updateUserRole(
+    public ResponseEntity<ApiResponse<UserDto>> updateUserRole(
             @PathVariable Long id,
             @RequestBody Map<String, String> request) {
-        User.UserRole newRole = User.UserRole.valueOf(request.get("role"));
+        String role = request.get("role");
+        if (role == null) {
+            throw new com.bookkaro.exception.BadRequestException("Role is required");
+        }
+        User.UserRole newRole = User.UserRole.valueOf(role);
         User user = adminService.updateUserRole(id, newRole);
-        return ResponseEntity.ok(ApiResponse.success("User role updated successfully", user));
+        return ResponseEntity.ok(ApiResponse.success("User role updated successfully", UserDto.fromEntity(user)));
     }
 
     /**
@@ -130,9 +122,9 @@ public class AdminController {
      * PUT /api/v1/admin/users/{id}/toggle-status
      */
     @PutMapping("/users/{id}/toggle-status")
-    public ResponseEntity<ApiResponse<User>> toggleUserStatus(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<UserDto>> toggleUserStatus(@PathVariable Long id) {
         User user = adminService.toggleUserStatus(id);
-        return ResponseEntity.ok(ApiResponse.success("User status updated successfully", user));
+        return ResponseEntity.ok(ApiResponse.success("User status updated successfully", UserDto.fromEntity(user)));
     }
 
     /**
@@ -154,12 +146,31 @@ public class AdminController {
     @GetMapping("/vendors")
     public ResponseEntity<ApiResponse<PagedResponse<VendorDto>>> getAllVendors(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        Page<Vendor> vendors = adminService.getAllVendors(pageable);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String status) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
+        Page<Vendor> vendors = adminService.getAllVendors(status, pageable);
         Page<VendorDto> vendorDtos = vendors.map(VendorDto::fromEntity);
         PagedResponse<VendorDto> pagedResponse = PagedResponse.from(vendorDtos);
         return ResponseEntity.ok(ApiResponse.success("Vendors retrieved successfully", pagedResponse));
+    }
+
+    /**
+     * Vendor counts per approval status, plus ALL
+     * GET /api/v1/admin/vendors/counts
+     */
+    @GetMapping("/vendors/counts")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> getVendorCounts() {
+        return ResponseEntity.ok(ApiResponse.success("Vendor counts retrieved successfully", adminService.getVendorCounts()));
+    }
+
+    /**
+     * Booking counts per status, plus ALL
+     * GET /api/v1/admin/bookings/counts
+     */
+    @GetMapping("/bookings/counts")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> getBookingCounts() {
+        return ResponseEntity.ok(ApiResponse.success("Booking counts retrieved successfully", adminService.getBookingCounts()));
     }
 
     /**
@@ -167,8 +178,10 @@ public class AdminController {
      * GET /api/v1/admin/vendors/pending
      */
     @GetMapping("/vendors/pending")
-    public ResponseEntity<ApiResponse<List<Vendor>>> getPendingVendors() {
-        List<Vendor> vendors = adminService.getPendingVendors();
+    public ResponseEntity<ApiResponse<List<VendorDto>>> getPendingVendors() {
+        List<VendorDto> vendors = adminService.getPendingVendors().stream()
+                .map(VendorDto::fromEntity)
+                .collect(java.util.stream.Collectors.toList());
         return ResponseEntity.ok(ApiResponse.success("Pending vendors retrieved successfully", vendors));
     }
 
@@ -194,10 +207,10 @@ public class AdminController {
     @PutMapping("/vendors/{id}/reject")
     public ResponseEntity<ApiResponse<VendorDto>> rejectVendor(
             @PathVariable Long id,
-            @RequestBody Map<String, String> request,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId) {
+            @RequestBody Map<String, String> request) {
+        Long adminId = SecurityUtils.currentUserId();
         String reason = request.get("reason");
-        Vendor vendor = adminService.rejectVendor(id, reason, adminId != null ? adminId : 0L);
+        Vendor vendor = adminService.rejectVendor(id, reason, adminId);
         VendorDto vendorDto = VendorDto.fromEntity(vendor);
         return ResponseEntity.ok(ApiResponse.success("Vendor rejected successfully", vendorDto));
     }
@@ -209,10 +222,10 @@ public class AdminController {
     @PutMapping("/vendors/{id}/suspend")
     public ResponseEntity<ApiResponse<VendorDto>> suspendVendor(
             @PathVariable Long id,
-            @RequestBody Map<String, String> request,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId) {
+            @RequestBody Map<String, String> request) {
+        Long adminId = SecurityUtils.currentUserId();
         String reason = request.get("reason");
-        Vendor vendor = adminService.suspendVendor(id, reason, adminId != null ? adminId : 0L);
+        Vendor vendor = adminService.suspendVendor(id, reason, adminId);
         VendorDto vendorDto = VendorDto.fromEntity(vendor);
         return ResponseEntity.ok(ApiResponse.success("Vendor suspended successfully", vendorDto));
     }
@@ -223,9 +236,9 @@ public class AdminController {
      */
     @PutMapping("/vendors/{id}/reactivate")
     public ResponseEntity<ApiResponse<VendorDto>> reactivateVendor(
-            @PathVariable Long id,
-            @RequestHeader(value = "X-User-Id", required = false) Long adminId) {
-        Vendor vendor = adminService.reactivateVendor(id, adminId != null ? adminId : 0L);
+            @PathVariable Long id) {
+        Long adminId = SecurityUtils.currentUserId();
+        Vendor vendor = adminService.reactivateVendor(id, adminId);
         VendorDto vendorDto = VendorDto.fromEntity(vendor);
         return ResponseEntity.ok(ApiResponse.success("Vendor reactivated successfully", vendorDto));
     }
@@ -240,7 +253,7 @@ public class AdminController {
     public ResponseEntity<ApiResponse<PagedResponse<ServiceDto>>> getAllServices(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, Sort.by("id"));
         Page<Service> services = adminService.getAllServices(pageable);
         Page<ServiceDto> serviceDtos = services.map(ServiceDto::fromEntity);
         PagedResponse<ServiceDto> pagedResponse = PagedResponse.from(serviceDtos);
@@ -330,6 +343,7 @@ public class AdminController {
         }
         
         CSVImportService.ImportResult result = csvImportService.importUsers(file);
+        auditLogService.logAdmin("IMPORT", 0L, "CSV_IMPORT_USERS", Map.of("summary", result.getSummary()));
         
         if (result.isSuccess()) {
             return ResponseEntity.ok(ApiResponse.success(
@@ -361,6 +375,7 @@ public class AdminController {
         }
         
         CSVImportService.ImportResult result = csvImportService.importVendors(file);
+        auditLogService.logAdmin("IMPORT", 0L, "CSV_IMPORT_VENDORS", Map.of("summary", result.getSummary()));
         
         if (result.isSuccess()) {
             return ResponseEntity.ok(ApiResponse.success(
@@ -392,6 +407,7 @@ public class AdminController {
         }
         
         CSVImportService.ImportResult result = csvImportService.importServices(file);
+        auditLogService.logAdmin("IMPORT", 0L, "CSV_IMPORT_SERVICES", Map.of("summary", result.getSummary()));
         
         if (result.isSuccess()) {
             return ResponseEntity.ok(ApiResponse.success(
@@ -413,9 +429,10 @@ public class AdminController {
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, size);
+        Pageable pageable = PageRequest.of(page, size, Sort.by("createdAt").descending());
         Page<com.bookkaro.model.Booking> bookings = adminService.getAllBookings(status, pageable);
-        Page<BookingDto> bookingDtos = bookings.map(this::convertToDto);
+        Page<BookingDto> bookingDtos = new org.springframework.data.domain.PageImpl<>(
+                bookingService.toDtos(bookings.getContent()), bookings.getPageable(), bookings.getTotalElements());
         PagedResponse<BookingDto> pagedResponse = PagedResponse.from(bookingDtos);
         return ResponseEntity.ok(ApiResponse.success("Bookings retrieved successfully", pagedResponse));
     }
@@ -458,35 +475,7 @@ public class AdminController {
         return ResponseEntity.ok(ApiResponse.success("Booking reverted successfully", convertToDto(booking)));
     }
 
-    // Helper method to convert Booking entity to DTO
     private BookingDto convertToDto(com.bookkaro.model.Booking booking) {
-        BookingDto dto = new BookingDto();
-        dto.setId(booking.getId());
-        dto.setBookingReference(booking.getBookingReference());
-        dto.setUserId(booking.getUser().getId());
-        dto.setUserName(booking.getUser().getFullName());
-        dto.setUserEmail(booking.getUser().getEmail());
-        dto.setServiceId(booking.getService().getId());
-        dto.setServiceName(booking.getServiceNameAtBooking() != null ? 
-            booking.getServiceNameAtBooking() : booking.getService().getServiceName());
-        dto.setVendorId(booking.getVendor() != null ? booking.getVendor().getId() : null);
-        dto.setVendorName(booking.getVendor() != null ? 
-            booking.getVendor().getBusinessName() : "Unknown");
-        dto.setScheduledAt(booking.getScheduledAt());
-        // Legacy fields for backward compatibility
-        if (booking.getScheduledAt() != null) {
-            dto.setBookingDate(booking.getScheduledAt().toLocalDate());
-            dto.setBookingTime(booking.getScheduledAt().toLocalTime());
-        }
-        dto.setStatus(booking.getStatus().toString());
-        dto.setPaymentStatus(booking.getPaymentStatus() != null ? 
-            booking.getPaymentStatus().toString() : "UNPAID");
-        dto.setPriceTotal(booking.getPriceTotal());
-        dto.setTotalAmount(booking.getPriceTotal()); // Legacy field
-        dto.setPriceCurrency(booking.getPriceCurrency());
-        dto.setNotes(booking.getNotes());
-        dto.setCreatedAt(booking.getCreatedAt());
-        dto.setUpdatedAt(booking.getUpdatedAt());
-        return dto;
+        return bookingService.toDto(booking);
     }
 }

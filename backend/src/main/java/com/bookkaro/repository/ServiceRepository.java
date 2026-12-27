@@ -16,6 +16,12 @@ import java.util.List;
 @Repository
 public interface ServiceRepository extends JpaRepository<Service, Long> {
 
+    /** Keeps the legacy category text on services in step when a category is renamed. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("UPDATE Service s SET s.categoryLegacy = :newName WHERE s.categoryLegacy = :oldName")
+    int renameCategory(@org.springframework.data.repository.query.Param("oldName") String oldName,
+                       @org.springframework.data.repository.query.Param("newName") String newName);
+
     Page<Service> findByIsAvailableTrue(Pageable pageable);
 
     Page<Service> findByCategoryAndIsAvailableTrue(String category, Pageable pageable);
@@ -39,6 +45,7 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
             String serviceName, String description, Pageable pageable);
     
     // Enhanced search with relevance scoring
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "vendor.user", "category"})
     @Query("SELECT s FROM Service s WHERE s.isAvailable = true AND " +
            "(LOWER(s.serviceName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
            "LOWER(s.description) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
@@ -52,8 +59,10 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
            "ELSE 6 END, s.averageRating DESC")
     Page<Service> searchByKeywordWithRelevance(@Param("keyword") String keyword, Pageable pageable);
 
-    @Query("SELECT s FROM Service s WHERE s.isAvailable = true AND " +
-           "(:category IS NULL OR s.category = :category) AND " +
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "vendor.user", "category"})
+    @Query("SELECT s FROM Service s LEFT JOIN s.category c WHERE s.isAvailable = true AND " +
+           "(:category IS NULL OR LOWER(c.name) = LOWER(CAST(:category AS string)) " +
+           "OR LOWER(s.categoryLegacy) = LOWER(CAST(:category AS string))) AND " +
            "(:city IS NULL OR s.city = :city)")
     Page<Service> searchServices(@Param("category") String category,
                                   @Param("city") String city,
@@ -77,30 +86,6 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
      */
     @Query("SELECT s FROM Service s WHERE s.vendor.id = :vendorId AND s.deletedAt IS NULL")
     List<Service> findByVendorId(@Param("vendorId") Long vendorId);
-    
-    @Query(value = "SELECT * FROM services s WHERE s.is_available = true AND " +
-           "(:category IS NULL OR s.category = :category) AND " +
-           "(:city IS NULL OR LOWER(CAST(s.city AS TEXT)) LIKE LOWER(CONCAT('%', :city, '%'))) AND " +
-           "(:location IS NULL OR LOWER(CAST(s.address AS TEXT)) LIKE LOWER(CONCAT('%', :location, '%'))) AND " +
-           "(:minPrice IS NULL OR s.price >= :minPrice) AND " +
-           "(:maxPrice IS NULL OR s.price <= :maxPrice) AND " +
-           "(:minRating IS NULL OR s.average_rating >= :minRating)",
-           countQuery = "SELECT COUNT(*) FROM services s WHERE s.is_available = true AND " +
-           "(:category IS NULL OR s.category = :category) AND " +
-           "(:city IS NULL OR LOWER(CAST(s.city AS TEXT)) LIKE LOWER(CONCAT('%', :city, '%'))) AND " +
-           "(:location IS NULL OR LOWER(CAST(s.address AS TEXT)) LIKE LOWER(CONCAT('%', :location, '%'))) AND " +
-           "(:minPrice IS NULL OR s.price >= :minPrice) AND " +
-           "(:maxPrice IS NULL OR s.price <= :maxPrice) AND " +
-           "(:minRating IS NULL OR s.average_rating >= :minRating)",
-           nativeQuery = true)
-    Page<Service> advancedSearch(
-            @Param("category") String category,
-            @Param("city") String city,
-            @Param("location") String location,
-            @Param("minPrice") java.math.BigDecimal minPrice,
-            @Param("maxPrice") java.math.BigDecimal maxPrice,
-            @Param("minRating") java.math.BigDecimal minRating,
-            Pageable pageable);
     
     // Fixed: Removed DISTINCT to avoid PostgreSQL ORDER BY issue
     @Query("SELECT s.city FROM Service s WHERE s.isAvailable = true GROUP BY s.city ORDER BY s.city")
@@ -132,10 +117,10 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
     Double findAverageRating();
     
     @Query("SELECT s FROM Service s WHERE s.averageRating IS NOT NULL AND s.totalReviews > 0 ORDER BY s.averageRating DESC, s.totalReviews DESC")
-    List<Service> findTopRatedServices();
+    List<Service> findTopRatedServices(Pageable pageable);
     
     @Query("SELECT COALESCE(c.name, s.categoryLegacy) as category, " +
-           "SUM(b.priceTotal) as revenue, " +
+           "SUM(COALESCE(b.priceService - COALESCE(b.priceDiscount, 0), b.priceTotal)) as revenue, " +
            "COUNT(b.id) as bookings " +
            "FROM Service s " +
            "LEFT JOIN s.category c " +
@@ -144,4 +129,15 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
            "GROUP BY c.name, s.categoryLegacy " +
            "ORDER BY revenue DESC")
     List<Object[]> findRevenueByCategoryFromCompletedBookings();
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "vendor.user", "category"})
+    @Query("SELECT s FROM Service s WHERE s.deletedAt IS NULL")
+    Page<Service> findAllForAdmin(Pageable pageable);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "vendor.user", "category"})
+    List<Service> findByApprovalStatusAndDeletedAtIsNull(Service.ApprovalStatus approvalStatus);
+
+    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "category"})
+    @Query("SELECT s FROM Service s")
+    List<Service> findAllForReports();
 }

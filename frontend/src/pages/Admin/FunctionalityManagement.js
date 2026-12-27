@@ -34,7 +34,6 @@ const FunctionalityManagement = () => {
         serviceFee: feeSetting?.settingValue || '99'
       });
     } catch (error) {
-      console.error('Error fetching settings:', error);
       setMessage({ type: 'error', text: 'Failed to load settings' });
       
       // If settings don't exist, try to initialize them
@@ -43,7 +42,6 @@ const FunctionalityManagement = () => {
           await settingsAPI.initializeSettings();
           fetchSettings();
         } catch (initError) {
-          console.error('Error initializing settings:', initError);
         }
       }
     } finally {
@@ -82,7 +80,6 @@ const FunctionalityManagement = () => {
         fetchSettings();
       }, 1000);
     } catch (error) {
-      console.error('Error updating settings:', error);
       setMessage({ type: 'error', text: 'Failed to update settings. Please try again.' });
     } finally {
       setSaving(false);

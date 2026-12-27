@@ -1,65 +1,57 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../../context/CartContext';
 import { useModal } from '../../components/Modal/Modal';
 import { favoriteAPI } from '../../services/api';
-import settingsAPI from '../../services/settingsAPI';
+import { useCartQuote, formatRupees } from '../../services/cartQuote';
+import LoadingSpinner from '../../components/LoadingSpinner';
 import './Cart.css';
 
 const Cart = () => {
-  const { cartItems, removeFromCart, clearCart, getCartTotal } = useCart();
+  const { cartItems, loaded, removeFromCart, clearCart } = useCart();
   const modal = useModal();
   const navigate = useNavigate();
-  const [serviceFee, setServiceFee] = useState(99); // Default value
+  const { quote, error: quoteError, refresh } = useCartQuote(cartItems);
 
-  useEffect(() => {
-    // Fetch service fee from settings
-    const fetchServiceFee = async () => {
-      try {
-        const publicSettings = await settingsAPI.getPublicSettings();
-        const fee = parseInt(publicSettings['pricing.service_fee']) || 99;
-        setServiceFee(fee);
-      } catch (error) {
-        console.error('Error fetching service fee:', error);
-        // Keep default value if fetch fails
-      }
-    };
+  const handleRemove = async (cartItemId, serviceName) => {
+    if (await removeFromCart(cartItemId)) {
+      modal.success(`${serviceName} removed from cart`);
+    } else {
+      modal.error(`Failed to remove ${serviceName}. Please try again.`);
+    }
+  };
 
-    fetchServiceFee();
-  }, []);
-
-  const handleRemove = (serviceId, serviceName) => {
-    removeFromCart(serviceId);
-    modal.success(`${serviceName} removed from cart`);
+  const clearAll = async (successMessage) => {
+    if (await clearCart()) {
+      modal.success(successMessage);
+    } else {
+      modal.error('Failed to clear cart. Please try again.');
+    }
   };
 
   const handleClearCart = () => {
-    // Offer "Move to Wishlist" option before clearing cart
+    // Offer "Move to Favorites" option before clearing cart
+    const count = cartItems.length;
     modal.confirm(
-      `You have ${cartItems.length} item(s) in your cart. What would you like to do?`,
+      `You have ${count} item(s) in your cart. What would you like to do?`,
       {
         title: 'Clear Cart',
-        message: 'Choose how to proceed:',
-        confirmText: 'Move to Wishlist & Clear',
+        confirmText: 'Move to Favorites & Clear',
         cancelText: 'Just Clear Cart',
-        alternateText: 'Cancel',
+        alternateText: 'Keep Cart',
         onConfirm: async () => {
-          // Move items to wishlist before clearing
+          // Save items as favorites before clearing
           try {
             for (const item of cartItems) {
-              await favoriteAPI.addFavorite(item.serviceId);
+              await favoriteAPI.addToFavorites(item.serviceId);
             }
-            clearCart();
-            modal.success(`${cartItems.length} items moved to wishlist and cart cleared`);
           } catch (err) {
-            modal.error('Failed to move items to wishlist. Cart not cleared.');
+            modal.error('Failed to move items to favorites. Cart not cleared.');
+            return;
           }
+          await clearAll(`${count} item(s) moved to favorites and cart cleared`);
         },
-        onCancel: () => {
-          // Just clear cart without moving to wishlist
-          clearCart();
-          modal.success('Cart cleared successfully');
-        }
+        onCancel: () => clearAll('Cart cleared successfully')
       }
     );
   };
@@ -72,6 +64,10 @@ const Cart = () => {
     // Navigate to multi-service booking page
     navigate('/cart/checkout');
   };
+
+  if (!loaded && cartItems.length === 0) {
+    return <LoadingSpinner message="Loading your cart..." fullScreen />;
+  }
 
   if (cartItems.length === 0) {
     return (
@@ -162,17 +158,22 @@ const Cart = () => {
               <h2>Order Summary</h2>
               <div className="cart-summary-row">
                 <span>Subtotal ({cartItems.length} {cartItems.length === 1 ? 'service' : 'services'})</span>
-                <span className="cart-summary-amount">₹{getCartTotal()}</span>
+                <span className="cart-summary-amount">{formatRupees(quote?.itemsTotal)}</span>
               </div>
               <div className="cart-summary-row">
                 <span>Service Fee</span>
-                <span className="cart-summary-amount">₹{cartItems.length * serviceFee}</span>
+                <span className="cart-summary-amount">{formatRupees(quote?.serviceFee)}</span>
               </div>
               <div className="cart-summary-divider"></div>
               <div className="cart-summary-row cart-summary-total">
                 <span>Total</span>
-                <span className="cart-summary-amount">₹{getCartTotal() + (cartItems.length * serviceFee)}</span>
+                <span className="cart-summary-amount">{formatRupees(quote?.totalAmount)}</span>
               </div>
+              {quoteError && (
+                <p className="error-message" role="alert">
+                  {quoteError} <button type="button" onClick={refresh}>Retry</button>
+                </p>
+              )}
               <button onClick={handleCheckout} className="btn btn-primary btn-large btn-checkout">
                 Proceed to Checkout
               </button>

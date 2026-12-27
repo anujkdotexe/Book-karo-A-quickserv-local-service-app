@@ -18,12 +18,7 @@ All endpoints except `/auth/register` and `/auth/login` require JWT token in Aut
 Authorization: Bearer <token>
 ```
 
-**Test Credentials:**
-- Admin: `admin@bookkaro.com` / `Password@123`
-- User: `user@bookkaro.com` / `Password@123`
-- Vendor: `mumbai@bookkaro.com` / `Password@123`
-
-> **Note:** The system now uses bcrypt password hashing. Seed passwords are imported as hashes, and the allowed frontend origin is configured via `FRONTEND_URL`.
+> **Note:** The system now uses bcrypt password hashing. Account passwords are not published in this repository; the allowed frontend origin is configured via `FRONTEND_URL`.
 
 ---
 

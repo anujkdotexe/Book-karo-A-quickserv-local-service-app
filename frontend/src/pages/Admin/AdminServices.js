@@ -48,6 +48,13 @@ const AdminServices = () => {
     }
   }, []);
 
+  // Fill the pending count before that tab is opened.
+  useEffect(() => {
+    adminAPI.getPendingServices()
+      .then((data) => setPendingServices(Array.isArray(data) ? data : []))
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     if (activeTab === 'pending') {
       loadPendingServices();

@@ -31,18 +31,10 @@ const AdminBookings = () => {
 
   const loadStatusCounts = async () => {
     try {
-      const statuses = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
-      const counts = {};
-      
-      for (const status of statuses) {
-        const statusFilter = status === 'ALL' ? null : status;
-        const data = await adminAPI.getAllBookings(statusFilter, 0, 1);
-        counts[status] = data.totalElements || 0;
-      }
-      
-      setStatusCounts(counts);
+      const counts = await adminAPI.getBookingCounts();
+      setStatusCounts(prev => ({ ...prev, ...counts }));
     } catch (err) {
-      console.error('Failed to load status counts:', err);
+      // Counts are decoration; the list reports its own errors
     }
   };
 
@@ -122,38 +114,14 @@ const AdminBookings = () => {
       required: true,
       confirmText: 'Continue',
       cancelText: 'Cancel',
-      onConfirm: async (reason) => {
-        // Show status selection modal
-        modal.custom({
+      onConfirm: (reason) => {
+        modal.confirm('Select the status to revert to:', {
           title: 'Select New Status',
-          content: (
-            <div style={{ padding: '20px' }}>
-              <p style={{ marginBottom: '20px' }}>Select the status to revert to:</p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                <button
-                  onClick={() => {
-                    modal.close();
-                    confirmRevert(bookingId, 'CONFIRMED', reason);
-                  }}
-                  className="btn btn-primary"
-                  style={{ width: '100%', padding: '12px' }}
-                >
-                  CONFIRMED
-                </button>
-                <button
-                  onClick={() => {
-                    modal.close();
-                    confirmRevert(bookingId, 'PENDING', reason);
-                  }}
-                  className="btn btn-outline"
-                  style={{ width: '100%', padding: '12px' }}
-                >
-                  PENDING
-                </button>
-              </div>
-            </div>
-          ),
-          showClose: true
+          confirmText: 'Confirmed',
+          cancelText: 'Pending',
+          alternateText: 'Cancel',
+          onConfirm: () => confirmRevert(bookingId, 'CONFIRMED', reason),
+          onCancel: () => confirmRevert(bookingId, 'PENDING', reason)
         });
       }
     });

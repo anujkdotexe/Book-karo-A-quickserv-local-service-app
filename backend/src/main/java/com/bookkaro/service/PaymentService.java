@@ -4,6 +4,7 @@ import com.bookkaro.dto.PaymentRequest;
 import com.bookkaro.dto.PaymentResponse;
 import com.bookkaro.exception.BadRequestException;
 import com.bookkaro.exception.ConflictException;
+import com.bookkaro.exception.ResourceNotFoundException;
 import com.bookkaro.exception.UnauthorizedException;
 import com.bookkaro.model.Booking;
 import com.bookkaro.model.Payment;
@@ -30,89 +31,104 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final BookingRepository bookingRepository;
     private final MockPaymentGateway mockPaymentGateway;
+    private final BookingService bookingService;
 
     @Transactional(isolation = org.springframework.transaction.annotation.Isolation.SERIALIZABLE)
     public PaymentResponse processPayment(PaymentRequest request, User user) {
-        // Validate payment method-specific requirements
         validatePaymentMethodRequirements(request);
-        
-        // Validate booking
+
         Booking booking = bookingRepository.findById(request.getBookingId())
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-        
-        // Verify user owns this booking
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
+
         if (!booking.getUser().getId().equals(user.getId())) {
             throw new UnauthorizedException("Unauthorized to pay for this booking");
         }
-        
-        // Validate booking status - only pending/confirmed bookings can be paid
-        if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
+
+        if (booking.getStatus() == Booking.BookingStatus.CANCELLED
+                || booking.getStatus() == Booking.BookingStatus.NO_SHOW) {
             throw new BadRequestException("Cannot pay for a cancelled booking");
         }
-        
+
         if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
             throw new BadRequestException("Booking already completed");
         }
-        
-        // Check if payment already exists
-        if (paymentRepository.findByBookingId(booking.getId()).isPresent()) {
-            throw new ConflictException("Payment already processed for this booking");
+
+        // A booking has one payment row. A failed attempt, or cash not yet collected, may be retried.
+        Payment payment = paymentRepository.findByBookingId(booking.getId()).orElse(null);
+        if (payment != null) {
+            boolean retryable = "FAILED".equals(payment.getPaymentStatus())
+                    || ("PENDING".equals(payment.getPaymentStatus())
+                        && request.getMethod() != Payment.PaymentMethod.CASH_ON_DELIVERY);
+            if (!retryable) {
+                throw new ConflictException("Payment already processed for this booking");
+            }
         }
-        
-        // Validate amount matches booking total
+
         if (request.getAmount().compareTo(booking.getPriceTotal()) != 0) {
             throw new BadRequestException("Payment amount does not match booking total");
         }
-        
-        // Validate amount is positive
+
         if (request.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
             throw new BadRequestException("Payment amount must be greater than zero");
         }
 
-        // Create payment record
-        Payment payment = Payment.builder()
-                .booking(booking)
-                .user(user)
-                .paymentMethod(request.getMethod().name())
-                .amount(request.getAmount())
-                .paymentStatus("PROCESSING")
-                .build();
-        
-        payment = paymentRepository.save(payment);
+        GatewayResult result = charge(request);
+        payment = record(payment, booking, user, request.getMethod(), request.getAmount(), result);
 
-        // Process payment based on method - all simulated
-        Map<String, Object> gatewayResponse;
-        
+        return convertToResponse(payment, result.message());
+    }
+
+    /** Outcome of charging a payment method, before anything is stored */
+    public record GatewayResult(boolean success, String transactionId, String message) {
+    }
+
+    public GatewayResult charge(PaymentRequest request) {
         if (request.getMethod() == Payment.PaymentMethod.CASH_ON_DELIVERY) {
-            gatewayResponse = processCODPayment();
-        } else {
-            // Process through simulated payment gateway (UPI, Card, Net Banking)
-            Map<String, String> paymentDetails = buildPaymentDetails(request);
-            gatewayResponse = mockPaymentGateway.processPayment(request.getMethod(), paymentDetails);
+            return new GatewayResult(true, "COD-" + java.util.UUID.randomUUID(),
+                    "Booking confirmed. Payment will be collected on delivery");
+        }
+        Map<String, Object> response =
+                mockPaymentGateway.processPayment(request.getMethod(), buildPaymentDetails(request));
+        return new GatewayResult((boolean) response.get("success"),
+                (String) response.get("transactionId"), (String) response.get("message"));
+    }
+
+    /**
+     * Store the outcome on the payment and the booking. Cash on delivery stays
+     * unpaid until the vendor completes the booking.
+     */
+    public Payment record(Payment payment, Booking booking, User user, Payment.PaymentMethod method,
+                          BigDecimal amount, GatewayResult result) {
+        if (payment == null) {
+            payment = Payment.builder().booking(booking).user(user).build();
+        }
+        payment.setPaymentMethod(method.name());
+        payment.setAmount(amount);
+
+        if (!result.success()) {
+            payment.setPaymentStatus("FAILED");
+            bookingService.notifyCustomer(booking, "PAYMENT_STATUS", "Payment Failed", String.format(
+                    "Payment for booking %s failed: %s. You can try again.",
+                    booking.getBookingReference(), result.message()));
+            return paymentRepository.save(payment);
         }
 
-        // Update payment based on gateway response
-        boolean success = (boolean) gatewayResponse.get("success");
-        
-        if (success) {
-            payment.setPaymentStatus("SUCCESS");
-            payment.setTransactionId((String) gatewayResponse.get("transactionId"));
-            payment.setPaidAt(LocalDateTime.now());
-            
-            // Update booking status
-            if (request.getMethod() == Payment.PaymentMethod.CASH_ON_DELIVERY) {
-                booking.setStatus(Booking.BookingStatus.CONFIRMED);
-            } else {
-                booking.setStatus(Booking.BookingStatus.CONFIRMED);
-            }
-            bookingRepository.save(booking);
-        } else {
-            payment.setPaymentStatus("FAILED");
-        }
-        
+        boolean cash = method == Payment.PaymentMethod.CASH_ON_DELIVERY;
+        payment.setPaymentStatus(cash ? "PENDING" : "SUCCESS");
+        payment.setTransactionId(result.transactionId());
+        payment.setPaidAt(cash ? null : LocalDateTime.now());
         payment = paymentRepository.save(payment);
 
-        return convertToResponse(payment, (String) gatewayResponse.get("message"));
+        booking.setPaymentMethod(method.name());
+        booking.setPaymentStatus(cash ? Booking.PaymentStatus.UNPAID : Booking.PaymentStatus.PAID);
+        booking.setStatus(Booking.BookingStatus.CONFIRMED);
+        bookingRepository.save(booking);
+
+        bookingService.notifyCustomer(booking, "PAYMENT_STATUS",
+                cash ? "Booking Confirmed" : "Payment Received",
+                String.format(cash ? "Booking %2$s is confirmed. Rs. %1$s is payable in cash on delivery."
+                        : "We received Rs. %1$s for booking %2$s.", amount.toPlainString(), booking.getBookingReference()));
+        return payment;
     }
 
     public List<PaymentResponse> getUserPayments(User user) {
@@ -124,27 +140,16 @@ public class PaymentService {
 
     public PaymentResponse getPaymentByBookingId(Long bookingId, User requestingUser) {
         Payment payment = paymentRepository.findByBookingId(bookingId)
-                .orElseThrow(() -> new RuntimeException("Payment not found for booking"));
-        
-        // Verify user owns this payment/booking
+                .orElseThrow(() -> new ResourceNotFoundException("Payment not found for booking"));
+
         if (!payment.getUser().getId().equals(requestingUser.getId())) {
             throw new UnauthorizedException("Access denied: You can only view your own payments");
         }
-        
+
         return convertToResponse(payment, null);
     }
 
     // Private helper methods
-
-    private Map<String, Object> processCODPayment() {
-        Map<String, Object> response = new HashMap<>();
-        response.put("success", true);
-        response.put("transactionId", "COD" + System.currentTimeMillis());
-        response.put("status", "SUCCESS");
-        response.put("message", "Booking confirmed. Payment will be collected on delivery");
-        response.put("gatewayResponse", "Cash on Delivery selected");
-        return response;
-    }
 
     private Map<String, String> buildPaymentDetails(PaymentRequest request) {
         Map<String, String> details = new HashMap<>();
@@ -174,7 +179,7 @@ public class PaymentService {
         return details;
     }
 
-    private void validatePaymentMethodRequirements(PaymentRequest request) {
+    public void validatePaymentMethodRequirements(PaymentRequest request) {
         switch (request.getMethod()) {
             case UPI:
                 if (request.getUpiId() == null || request.getUpiId().trim().isEmpty()) {
@@ -218,8 +223,8 @@ public class PaymentService {
                 }
                 break;
             case WALLET:
-                // Wallet validation handled by WalletService
-                break;
+                // There are no wallet balances to charge
+                throw new BadRequestException("Wallet payments are not available");
             case CASH_ON_DELIVERY:
                 // No validation required for COD
                 break;

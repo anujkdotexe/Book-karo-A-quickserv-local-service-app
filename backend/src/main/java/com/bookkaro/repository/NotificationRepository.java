@@ -36,6 +36,11 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("UPDATE Notification n SET n.isRead = true, n.readAt = CURRENT_TIMESTAMP WHERE n.user.id = :userId AND n.isRead = false")
     int markAllAsRead(@Param("userId") Long userId);
     
+    // Keep delivered notifications when their announcement is deleted
+    @Modifying
+    @Query("UPDATE Notification n SET n.announcement = null WHERE n.announcement.id = :announcementId")
+    int detachAnnouncement(@Param("announcementId") Long announcementId);
+
     // Soft delete notification
     @Modifying
     @Query("UPDATE Notification n SET n.deletedAt = CURRENT_TIMESTAMP WHERE n.id = :id AND n.user.id = :userId")

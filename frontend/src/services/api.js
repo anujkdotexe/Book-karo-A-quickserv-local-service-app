@@ -1,7 +1,41 @@
 import axios from 'axios';
 import { handleSessionExpired } from './navigationService';
+import { cached, clearCache } from './cache';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081/api/v1';
+export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8081/api/v1';
+
+// The free-tier backend sleeps when idle. One shared "waking up" notice replaces per-page warnings.
+export const SERVER_WAKING_EVENT = 'server-waking';
+const SLOW_REQUEST_MS = 4000;
+const GET_RETRY_DELAYS_MS = [3000, 10000, 20000];
+const slowRequests = new Set();
+
+const notifyWaking = () => {
+  window.dispatchEvent(new CustomEvent(SERVER_WAKING_EVENT, { detail: { waking: slowRequests.size > 0 } }));
+};
+
+const trackStart = (config) => {
+  config.slowTimer = setTimeout(() => {
+    slowRequests.add(config.slowTimer);
+    notifyWaking();
+  }, SLOW_REQUEST_MS);
+};
+
+const trackEnd = (config) => {
+  if (!config?.slowTimer) return;
+  clearTimeout(config.slowTimer);
+  if (slowRequests.delete(config.slowTimer)) notifyWaking();
+};
+
+export const isTokenExpired = (token) => {
+  try {
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const { exp } = JSON.parse(atob(base64));
+    return Boolean(exp) && exp * 1000 < Date.now();
+  } catch (e) {
+    return true;
+  }
+};
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -16,42 +50,62 @@ api.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    trackStart(config);
     return config;
   },
-  (error) => {
-    return Promise.reject(error);
-  }
+  (error) => Promise.reject(error)
 );
 
+// Writes to these paths can change cached data
+const CACHED_DATA_WRITES = /^\/(admin|settings|categories|vendor\/services)/;
+const invalidateAfterWrite = (config) => {
+  if (config && config.method !== 'get' && CACHED_DATA_WRITES.test(config.url)) clearCache();
+};
+
 api.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    // Network error handling
-    if (!error.response) {
-      // Network error - no response from server
+  (response) => {
+    trackEnd(response.config);
+    invalidateAfterWrite(response.config);
+    return response;
+  },
+  async (error) => {
+    const { config, response } = error;
+    trackEnd(config);
+    // A failed write may still have changed something
+    invalidateAfterWrite(config);
+
+    // A cancelled request is not a network failure
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
+    if (!response) {
+      // Retry reads only, so a sleeping server never causes a duplicate write
+      const attempt = config?.retryCount || 0;
+      if (config?.method === 'get' && attempt < GET_RETRY_DELAYS_MS.length) {
+        config.retryCount = attempt + 1;
+        await new Promise((resolve) => setTimeout(resolve, GET_RETRY_DELAYS_MS[attempt]));
+        return api.request(config);
+      }
       const networkError = new Error('Network error. Please check your internet connection and try again.');
       networkError.isNetworkError = true;
-      networkError.retry = () => {
-        // Return the original request config for retry
-        return api.request(error.config);
-      };
       return Promise.reject(networkError);
     }
-    
-    if (error.response?.status === 401) {
-      // Session expired or unauthorized - use navigation service
+
+    // Only end a session that exists. Spring can answer 403 for an expired token.
+    const token = localStorage.getItem('token');
+    if (token && (response.status === 401 || (response.status === 403 && isTokenExpired(token)))) {
       handleSessionExpired();
     }
-    
-    // Add user-friendly error messages
-    if (error.response?.status === 500) {
-      error.userMessage = 'Server error. Our team has been notified. Please try again later.';
-    } else if (error.response?.status === 404) {
+
+    if (response.status === 500) {
+      error.userMessage = 'Server error. Please try again later.';
+    } else if (response.status === 404) {
       error.userMessage = 'The requested resource was not found.';
-    } else if (error.response?.status === 403) {
+    } else if (response.status === 403) {
       error.userMessage = 'You do not have permission to perform this action.';
     }
-    
+
     return Promise.reject(error);
   }
 );
@@ -65,20 +119,36 @@ export const userAPI = {
   getProfile: () => api.get('/users/profile'),
   updateProfile: (data) => api.put('/users/profile', data),
   changePassword: (data) => api.put('/users/change-password', data),
+  uploadProfilePicture: (file) => {
+    const body = new FormData();
+    body.append('file', file);
+    // Without this, axios would turn the form into JSON because of the default content type
+    return api.post('/users/profile-picture', body, { headers: { 'Content-Type': 'multipart/form-data' } });
+  },
+};
+
+export const categoryAPI = {
+  getAll: () => cached('categories', () => api.get('/categories')),
+};
+
+export const onboardingAPI = {
+  getStatus: () => api.get('/vendor/onboarding'),
+  apply: (data) => api.post('/vendor/onboarding', data),
 };
 
 export const serviceAPI = {
-  searchServices: (filters, page, size, sortBy, sortDir) =>
+  searchServices: (filters, page, size, sortBy, sortDir, signal) =>
     api.get('/services', {
-      params: { 
+      signal,
+      params: {
+        search: filters.keyword?.trim() || undefined,
         category: filters.category || undefined,
         city: filters.city || undefined,
-        location: filters.location || undefined,
-        keyword: filters.keyword || undefined,
+        location: filters.location?.trim() || undefined,
         minPrice: filters.minPrice || undefined,
         maxPrice: filters.maxPrice || undefined,
         minRating: filters.minRating || undefined,
-        page, 
+        page,
         size,
         sortBy: sortBy || 'averageRating',
         sortDir: sortDir || 'desc'
@@ -86,16 +156,16 @@ export const serviceAPI = {
     }),
   getServiceById: (id) => api.get(`/services/${id}`),
   getVendorInfo: (id) => api.get(`/services/${id}/vendor`),
-  getCities: () => api.get('/services/cities'),
-  getCategories: () => api.get('/services/categories'),
-  getTrendingSearches: () => api.get('/services/trending'),
+  getCities: () => cached('cities', () => api.get('/services/cities')),
+  getCategories: () => cached('service-categories', () => api.get('/services/categories')),
+  getTrendingSearches: () => cached('trending', () => api.get('/services/trending')),
 };
 
 export const bookingAPI = {
-  createBooking: (data) => api.post('/bookings', data),
-  getUserBookings: (status) => api.get('/bookings', {
-    params: { status: status || undefined }
+  getUserBookings: (status, page, size) => api.get('/bookings', {
+    params: { status: status || undefined, page, size }
   }),
+  getStatusCounts: () => api.get('/bookings/counts'),
   getBookingById: (id) => api.get(`/bookings/${id}`),
   updateBookingStatus: (id, status) => api.put(`/bookings/${id}/status`, { status }),
   cancelBooking: (id) => api.put(`/bookings/${id}/cancel`),
@@ -132,10 +202,11 @@ export const cartAPI = {
   removeFromCart: (cartItemId) => api.delete(`/cart/${cartItemId}`),
   clearCart: () => api.delete('/cart/clear'),
   getCartCount: () => api.get('/cart/count'),
+  getQuote: (couponCode) => api.get('/cart/quote', { params: { couponCode: couponCode || undefined } }),
+  checkout: (data) => api.post('/cart/checkout', data),
 };
 
 export const paymentAPI = {
-  processPayment: (paymentData) => api.post('/payments', paymentData),
   getPaymentHistory: () => api.get('/payments/history'),
   getPaymentDetails: (paymentId) => api.get(`/payments/${paymentId}`),
 };
@@ -189,7 +260,7 @@ export const contentAPI = {
   // FAQs
   getAllFAQs: () => api.get('/admin/content/faqs'),
   getActiveFAQs: (category) => api.get('/admin/content/faqs/active', { params: { category } }),
-  getPublicFAQs: (category) => api.get('/faqs', { params: { category } }),
+  getPublicFAQs: (category) => cached(`faqs:${category || ''}`, () => api.get('/faqs', { params: { category } })),
   createFAQ: (data) => api.post('/admin/content/faqs', data),
   updateFAQ: (id, data) => api.put(`/admin/content/faqs/${id}`, data),
   deleteFAQ: (id) => api.delete(`/admin/content/faqs/${id}`),

@@ -31,7 +31,8 @@ public class Category {
     @Column(nullable = false, unique = true, length = 150)
     private String slug;
 
-    @ManyToOne(fetch = FetchType.LAZY)
+    // Eager: the parent is part of the category's JSON
+    @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "parent_id")
     @JsonIgnoreProperties({"subcategories", "parent"})
     private Category parent;

@@ -16,13 +16,21 @@ WORKDIR /app
 
 ENV PORT=8081
 
+# Run as an unprivileged user; only the upload directory is writable
+RUN addgroup -S app && adduser -S -G app app && mkdir -p /app/uploads && chown app:app /app/uploads
+
 # Copy layers sequentially for maximum caching
 COPY --from=build /app/extracted/dependencies/ ./
 COPY --from=build /app/extracted/spring-boot-loader/ ./
 COPY --from=build /app/extracted/snapshot-dependencies/ ./
 COPY --from=build /app/extracted/application/ ./
 
+USER app
+
 EXPOSE 8081
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
+  CMD wget -q -O /dev/null "http://127.0.0.1:${PORT}/api/v1/public/health" || exit 1
 
 # JVM Optimizations for Render Free Tier (Fast startup, IPv4 forced, memory capped)
 ENV JAVA_OPTS="-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -Djava.net.preferIPv4Stack=true -Xmx384m -Xms128m"

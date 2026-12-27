@@ -1,5 +1,6 @@
 package com.bookkaro.controller;
 
+import com.bookkaro.exception.ResourceNotFoundException;
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.dto.ServiceDto;
 import com.bookkaro.model.Service;
@@ -81,32 +82,12 @@ public class ServiceController {
             );
         }
         
-        Page<Service> servicesPage;
-        
-        // Use enhanced search with fuzzy matching if search keyword is provided
-        if (search != null && !search.trim().isEmpty()) {
-            Pageable pageable = PageRequest.of(page, size, 
-                sortDir.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending());
-            servicesPage = enhancedSearchService.fuzzySearch(
-                search, category, city, location, minPrice, maxPrice, minRating, pageable);
-        } 
-        // Use advanced search if any filter is provided
-        else if (minPrice != null || maxPrice != null || minRating != null || 
-            (category != null && !category.isEmpty()) || 
-            (city != null && !city.isEmpty()) || 
-            (location != null && !location.isEmpty())) {
-            // For native query, map property names to column names
-            String dbSortBy = mapPropertyToColumn(sortBy);
-            Pageable pageable = PageRequest.of(page, size, 
-                sortDir.equalsIgnoreCase("desc") ? Sort.by(dbSortBy).descending() : Sort.by(dbSortBy).ascending());
-            servicesPage = serviceRepository.advancedSearch(
-                category, city, location, minPrice, maxPrice, minRating, pageable);
-        } else {
-            // For JPQL query, use property names as-is
-            Pageable pageable = PageRequest.of(page, size, 
-                sortDir.equalsIgnoreCase("desc") ? Sort.by(sortBy).descending() : Sort.by(sortBy).ascending());
-            servicesPage = serviceRepository.findByIsAvailableTrue(pageable);
-        }
+        // Relevance order applies to a keyword search unless the caller picked a sort of their own
+        boolean searching = search != null && !search.trim().isEmpty();
+        String sortColumn = searching && "averageRating".equals(sortBy) ? null : mapPropertyToColumn(sortBy);
+        Page<Service> servicesPage = enhancedSearchService.search(
+                search, category, city, location, minPrice, maxPrice, minRating,
+                sortColumn, sortDir.equalsIgnoreCase("desc"), PageRequest.of(page, size));
         
         List<ServiceDto> serviceDtos = servicesPage.getContent().stream()
                 .map(this::convertToDto)
@@ -131,9 +112,10 @@ public class ServiceController {
      * GET /services/{id}/vendor
      */
     @GetMapping("/{id}/vendor")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<java.util.Map<String, Object>>> getServiceVendor(@PathVariable Long id) {
         Service service = serviceRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Service not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found"));
         
         if (service.getVendor() == null) {
             return ResponseEntity.badRequest().body(
@@ -160,13 +142,12 @@ public class ServiceController {
     @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<ServiceDto>> getServiceById(@PathVariable Long id) {
         Service service = serviceRepository.findByIdWithVendorAndCategory(id)
-                .orElseThrow(() -> new RuntimeException("Service not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found with id: " + id));
         
         return ResponseEntity.ok(ApiResponse.success("Service retrieved successfully", convertToDto(service)));
     }
 
     @GetMapping("/search")
-    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<ServiceDto>>> searchServices(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
@@ -267,7 +248,8 @@ public class ServiceController {
                     java.util.Map<String, Object> suggestion = new java.util.HashMap<>();
                     suggestion.put("id", service.getId());
                     suggestion.put("name", service.getServiceName());
-                    suggestion.put("category", service.getCategoryLegacy());
+                    suggestion.put("category", service.getCategory() != null
+                            ? service.getCategory().getName() : service.getCategoryLegacy());
                     suggestion.put("price", service.getPrice());
                     suggestion.put("rating", service.getAverageRating());
                     suggestion.put("city", service.getCity());
@@ -284,9 +266,8 @@ public class ServiceController {
     }
     
     private Long getUserIdFromAuth(Authentication authentication) {
-        if (authentication != null && authentication.getPrincipal() instanceof org.springframework.security.core.userdetails.UserDetails) {
-            String username = ((org.springframework.security.core.userdetails.UserDetails) authentication.getPrincipal()).getUsername();
-            return Long.parseLong(username);
+        if (authentication != null && authentication.getPrincipal() instanceof com.bookkaro.security.CustomUserDetails details) {
+            return details.getId();
         }
         return null;
     }
@@ -309,7 +290,8 @@ public class ServiceController {
             case "totalReviews" -> "total_reviews";
             case "createdAt" -> "created_at";
             case "updatedAt" -> "updated_at";
-            case "category", "city", "state", "price" -> propertyName; // Same in DB
+            case "category" -> "category_legacy";
+            case "city", "state", "price" -> propertyName; // Same in DB
             default -> "created_at"; // Safe default instead of passing through untrusted input
         };
     }
@@ -330,44 +312,37 @@ public class ServiceController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size
     ) {
-        try {
-            // Validate coordinates
-            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-                return ResponseEntity.badRequest().body(
-                    ApiResponse.error("Invalid coordinates")
-                );
-            }
-            
-            // Validate radius
-            if (radiusKm <= 0 || radiusKm > 100) {
-                return ResponseEntity.badRequest().body(
-                    ApiResponse.error("Radius must be between 0 and 100 km")
-                );
-            }
-            
-            Pageable pageable = PageRequest.of(page, size, Sort.by("averageRating").descending());
-            Page<Service> servicesPage = enhancedSearchService.searchNearby(
-                latitude, longitude, radiusKm, category, minPrice, maxPrice, minRating, pageable);
-            
-            List<ServiceDto> serviceDtos = servicesPage.getContent().stream()
-                    .map(this::convertToDto)
-                    .collect(Collectors.toList());
-            
-            java.util.Map<String, Object> response = new java.util.HashMap<>();
-            response.put("services", serviceDtos);
-            response.put("currentPage", servicesPage.getNumber());
-            response.put("totalPages", servicesPage.getTotalPages());
-            response.put("totalElements", servicesPage.getTotalElements());
-            response.put("pageSize", servicesPage.getSize());
-            response.put("hasNext", servicesPage.hasNext());
-            response.put("hasPrevious", servicesPage.hasPrevious());
-            
-            return ResponseEntity.ok(ApiResponse.success("Nearby services found", response));
-            
-        } catch (Exception e) {
-            return ResponseEntity.status(500).body(
-                ApiResponse.error("Failed to search nearby services: " + e.getMessage())
+        // Validate coordinates
+        if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse.error("Invalid coordinates")
             );
         }
+
+        // Validate radius
+        if (radiusKm <= 0 || radiusKm > 100) {
+            return ResponseEntity.badRequest().body(
+                ApiResponse.error("Radius must be between 0 and 100 km")
+            );
+        }
+
+        Pageable pageable = PageRequest.of(page, size, Sort.by("averageRating").descending());
+        Page<Service> servicesPage = enhancedSearchService.searchNearby(
+            latitude, longitude, radiusKm, category, minPrice, maxPrice, minRating, pageable);
+
+        List<ServiceDto> serviceDtos = servicesPage.getContent().stream()
+                .map(this::convertToDto)
+                .collect(Collectors.toList());
+
+        java.util.Map<String, Object> response = new java.util.HashMap<>();
+        response.put("services", serviceDtos);
+        response.put("currentPage", servicesPage.getNumber());
+        response.put("totalPages", servicesPage.getTotalPages());
+        response.put("totalElements", servicesPage.getTotalElements());
+        response.put("pageSize", servicesPage.getSize());
+        response.put("hasNext", servicesPage.hasNext());
+        response.put("hasPrevious", servicesPage.hasPrevious());
+
+        return ResponseEntity.ok(ApiResponse.success("Nearby services found", response));
     }
 }

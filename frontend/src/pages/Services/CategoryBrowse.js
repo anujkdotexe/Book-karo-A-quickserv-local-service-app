@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../../services/api';
+import { categoryAPI } from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import './CategoryBrowse.css';
 
@@ -22,7 +22,7 @@ const CategoryBrowse = () => {
   const loadCategories = async () => {
     try {
       setLoading(true);
-      const response = await api.get('/api/v1/categories');
+      const response = await categoryAPI.getAll();
       setCategories(response.data.data || []);
       setError(null);
     } catch (err) {
@@ -33,15 +33,22 @@ const CategoryBrowse = () => {
   };
 
   const getParentCategories = () => {
-    return categories.filter(cat => !cat.parentId && cat.isActive);
+    return categories.filter(cat => !cat.parent && cat.isActive !== false);
   };
 
   const getChildCategories = (parentId) => {
-    return categories.filter(cat => cat.parentId === parentId && cat.isActive);
+    return categories.filter(cat => cat.parent?.id === parentId && cat.isActive !== false);
   };
 
-  const handleCategoryClick = (categoryId, categoryName) => {
-    navigate(`/services?category=${categoryId}&categoryName=${encodeURIComponent(categoryName)}`);
+  const handleCategoryClick = (categoryName) => {
+    navigate(`/services?category=${encodeURIComponent(categoryName)}`);
+  };
+
+  const onEnterOrSpace = (action) => (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      action();
+    }
   };
 
   if (loading) {
@@ -99,6 +106,10 @@ const CategoryBrowse = () => {
                   <div 
                     className="category-header-section"
                     onClick={() => setSelectedParent(isExpanded ? null : parent.id)}
+                    onKeyDown={onEnterOrSpace(() => setSelectedParent(isExpanded ? null : parent.id))}
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={children.length > 0 ? isExpanded : undefined}
                   >
                     <div className="category-icon">
                       {getCategoryIcon(parent.name)}
@@ -129,7 +140,10 @@ const CategoryBrowse = () => {
                         <div
                           key={child.id}
                           className="subcategory-item"
-                          onClick={() => handleCategoryClick(child.id, child.name)}
+                          onClick={() => handleCategoryClick(child.name)}
+                          onKeyDown={onEnterOrSpace(() => handleCategoryClick(child.name))}
+                          role="button"
+                          tabIndex={0}
                         >
                           <div className="subcategory-icon">→</div>
                           <div className="subcategory-info">
@@ -152,7 +166,7 @@ const CategoryBrowse = () => {
                   {children.length === 0 && (
                     <button
                       className="btn btn-outline btn-sm view-services-btn"
-                      onClick={() => handleCategoryClick(parent.id, parent.name)}
+                      onClick={() => handleCategoryClick(parent.name)}
                     >
                       View Services
                     </button>
@@ -165,19 +179,13 @@ const CategoryBrowse = () => {
 
         <div className="browse-info">
           <h3>Can't find what you're looking for?</h3>
-          <p>Browse all services or use the search to find specific providers</p>
+          <p>Browse all services to search and filter them</p>
           <div className="browse-actions">
             <button 
               className="btn btn-primary"
               onClick={() => navigate('/services')}
             >
               View All Services
-            </button>
-            <button 
-              className="btn btn-outline"
-              onClick={() => navigate('/services?search=true')}
-            >
-              Search Services
             </button>
           </div>
         </div>

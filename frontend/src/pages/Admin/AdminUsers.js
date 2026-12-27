@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { adminAPI } from '../../services/adminAPI';
 import { useModal } from '../../components/Modal/Modal';
+import { useAuth } from '../../context/AuthContext';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import './AdminUsers.css';
 
 const AdminUsers = () => {
+  const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -192,6 +194,8 @@ const AdminUsers = () => {
                     value={user.role}
                     onChange={(e) => handleRoleChange(user.id, e.target.value)}
                     className="role-select"
+                    disabled={user.id === currentUser?.id}
+                    aria-label={`Role for ${user.email}`}
                   >
                     <option value="USER">USER</option>
                     <option value="VENDOR">VENDOR</option>
@@ -208,12 +212,14 @@ const AdminUsers = () => {
                   <div className="user-actions">
                     <button
                       onClick={() => handleToggleStatus(user.id)}
+                      disabled={user.id === currentUser?.id}
                       className="btn btn-outline btn-sm"
                     >
                       {user.isActive ? 'Deactivate' : 'Activate'}
                     </button>
                     <button
                       onClick={() => handleDelete(user.id)}
+                      disabled={user.id === currentUser?.id}
                       className="btn btn-danger btn-sm"
                     >
                       Delete

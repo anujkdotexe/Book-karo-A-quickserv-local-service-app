@@ -12,8 +12,8 @@ public class CartItemDto {
     private String category;
     private String city;
     private String state;
-    private Double price;
+    private java.math.BigDecimal price;
     private Integer quantity;
-    private Double subtotal;
+    private java.math.BigDecimal subtotal;
     private VendorInfoDto vendor;
 }

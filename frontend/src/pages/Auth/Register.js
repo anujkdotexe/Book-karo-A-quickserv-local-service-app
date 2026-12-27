@@ -2,7 +2,14 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../components/Modal/Modal';
+import { getPasswordError, PASSWORD_HELP } from '../../utils/password';
+import { commonDomains, sanitizeInput, calculatePasswordStrength, validateField } from './registerHelpers';
 import './Auth.css';
+import NameFields from './register/NameFields';
+import EmailField from './register/EmailField';
+import PasswordField from './register/PasswordField';
+import ContactFields from './register/ContactFields';
+import LocationFields from './register/LocationFields';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -51,189 +58,6 @@ const Register = () => {
   const postalCodeRef = useRef(null);
 
   // Common Indian email domains for autocomplete
-  const commonDomains = ['gmail.com', 'yahoo.co.in', 'yahoo.com', 'hotmail.com', 'outlook.com', 'rediffmail.com'];
-
-  // Sanitize input to prevent XSS and injection attacks
-  const sanitizeInput = (input, type = 'text') => {
-    if (!input) return '';
-    
-    let sanitized = input.trim();
-    
-    // Remove any HTML tags
-    sanitized = sanitized.replace(/<[^>]*>/g, '');
-    
-    // Remove script tags and event handlers
-    sanitized = sanitized.replace(/javascript:/gi, '');
-    sanitized = sanitized.replace(/on\w+\s*=/gi, '');
-    
-    switch (type) {
-      case 'name':
-        // Only allow letters, spaces, hyphens, apostrophes (for Indian names)
-        sanitized = sanitized.replace(/[^a-zA-Z\s\-'.]/g, '');
-        // Limit to 50 characters
-        sanitized = sanitized.substring(0, 50);
-        break;
-      
-      case 'address':
-        // Allow alphanumeric, spaces, common punctuation
-        sanitized = sanitized.replace(/[^a-zA-Z0-9\s,.\-#/()]/g, '');
-        // Limit to 100 characters
-        sanitized = sanitized.substring(0, 100);
-        break;
-      
-      case 'city':
-      case 'state':
-        // Only allow letters and spaces (Indian cities/states)
-        sanitized = sanitized.replace(/[^a-zA-Z\s]/g, '');
-        // Limit to 50 characters
-        sanitized = sanitized.substring(0, 50);
-        break;
-      
-      case 'postalCode':
-        // Only allow digits for Indian PIN codes
-        sanitized = sanitized.replace(/\D/g, '');
-        // Limit to 6 digits
-        sanitized = sanitized.substring(0, 6);
-        break;
-      
-      case 'email':
-        // Remove whitespace and limit to 100 characters
-        sanitized = sanitized.replace(/\s/g, '').toLowerCase();
-        sanitized = sanitized.substring(0, 100);
-        break;
-      
-      case 'password':
-        // Limit password to 64 characters (security best practice)
-        sanitized = input.substring(0, 64);
-        break;
-      
-      default:
-        sanitized = sanitized.substring(0, 100);
-    }
-    
-    return sanitized;
-  };
-
-  // Calculate password strength with strict requirements
-  const calculatePasswordStrength = (password) => {
-    if (!password) return { score: 0, label: '', color: '' };
-    
-    // Reject if too long
-    if (password.length > 64) {
-      return { score: 0, label: 'Too Long', color: '#ef4444' };
-    }
-    
-    let score = 0;
-    const checks = {
-      length: password.length >= 8,
-      minLength12: password.length >= 12,
-      uppercase: /[A-Z]/.test(password),
-      lowercase: /[a-z]/.test(password),
-      number: /\d/.test(password),
-      special: /[@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(password),
-    };
-    
-    // All requirements must be met for any strength score
-    if (!checks.length || !checks.uppercase || !checks.lowercase || !checks.number || !checks.special) {
-      return { score: 0, label: 'Weak', color: '#ef4444' };
-    }
-    
-    // Score calculation (all basic requirements met)
-    score = 40; // Base score for meeting all requirements
-    
-    if (checks.minLength12) score += 20;
-    if (password.length >= 16) score += 10;
-    
-    // Additional complexity
-    const uniqueChars = new Set(password).size;
-    if (uniqueChars > password.length * 0.7) score += 15;
-    
-    // No common patterns
-    const commonPatterns = ['123', 'abc', 'password', 'admin', 'qwerty'];
-    const hasCommonPattern = commonPatterns.some(pattern => 
-      password.toLowerCase().includes(pattern)
-    );
-    if (!hasCommonPattern) score += 15;
-    
-    // Determine strength label and color
-    if (score < 50) return { score, label: 'Fair', color: '#f59e0b' };
-    if (score < 70) return { score, label: 'Good', color: '#3b82f6' };
-    return { score, label: 'Strong', color: '#10b981' };
-  };
-
-  const checkEmailAvailability = async (email) => {
-    if (!email || !/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email)) return;
-    
-    try {
-      // Fix duplicate /api/v1 by replacing it if it already exists in the base URL
-      const baseUrl = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace('/api/v1', '') : 'http://localhost:8081';
-      const response = await fetch(`${baseUrl}/api/v1/auth/check-email?email=${encodeURIComponent(email)}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-      if (response.ok) {
-        const data = await response.json();
-        if (data.exists || data.data?.exists) {
-          setFieldErrors(prev => ({
-            ...prev,
-            email: 'This email is already registered. Try logging in instead.'
-          }));
-          setValidFields(prev => ({ ...prev, email: false }));
-        }
-      }
-    } catch (error) {
-      console.error('Email availability check failed:', error);
-    }
-  };
-
-  // Real-time field validation
-  const validateField = (name, value) => {
-    switch (name) {
-      case 'email':
-        if (!value) return null;
-        // Simplified email validation - accept all valid email formats
-        // Removed restrictive domain whitelist that rejected corporate emails
-        // Basic format: user@domain.tld (minimum 2-letter TLD)
-        return /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(value);
-      
-      case 'phone':
-        if (!value) return null;
-        const phoneDigits = value.replace(/\D/g, '');
-        // Strict: exactly 10 digits, must start with 6-9 (Indian mobile numbers)
-        return /^[6-9]\d{9}$/.test(phoneDigits);
-      
-      case 'firstName':
-      case 'lastName':
-        if (!value) return null;
-        const trimmed = value.trim();
-        // Must be 2-50 characters, only letters, spaces, hyphens, apostrophes
-        return trimmed.length >= 2 && trimmed.length <= 50 && /^[a-zA-Z\s\-'.]+$/.test(trimmed);
-      
-      case 'address':
-        if (!value) return null;
-        const addrTrimmed = value.trim();
-        // Must be 2-100 characters
-        return addrTrimmed.length >= 2 && addrTrimmed.length <= 100;
-      
-      case 'city':
-      case 'state':
-        if (!value) return null;
-        const locTrimmed = value.trim();
-        // Must be 2-50 characters, only letters and spaces
-        return locTrimmed.length >= 2 && locTrimmed.length <= 50 && /^[a-zA-Z\s]+$/.test(locTrimmed);
-      
-      case 'postalCode':
-        if (!value) return null;
-        // Strict: exactly 6 digits (Indian PIN code)
-        return /^\d{6}$/.test(value);
-      
-      default:
-        return null;
-    }
-  };
-
   // Scroll to first error field
   const scrollToError = (fieldName) => {
     const refs = {
@@ -401,30 +225,13 @@ const Register = () => {
       }
     }
     
-    // Enhanced password validation - strict with all requirements
-    if (!formData.password) {
-      errors.password = 'Password cannot be empty';
-      if (!firstErrorField) firstErrorField = 'password';
-    } else if (formData.password.length < 8) {
-      errors.password = 'Password is too short (minimum 8 characters)';
-      if (!firstErrorField) firstErrorField = 'password';
-    } else if (formData.password.length > 64) {
-      errors.password = 'Password is too long (maximum 64 characters)';
-      if (!firstErrorField) firstErrorField = 'password';
-    } else if (!/[A-Z]/.test(formData.password)) {
-      errors.password = 'Password must contain at least one uppercase letter';
-      if (!firstErrorField) firstErrorField = 'password';
-    } else if (!/[a-z]/.test(formData.password)) {
-      errors.password = 'Password must contain at least one lowercase letter';
-      if (!firstErrorField) firstErrorField = 'password';
-    } else if (!/\d/.test(formData.password)) {
-      errors.password = 'Password must contain at least one number';
-      if (!firstErrorField) firstErrorField = 'password';
-    } else if (!/[@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(formData.password)) {
-      errors.password = 'Password must contain at least one special character (@#$%^&*...)';
+    // Same rule as the backend
+    const passwordError = getPasswordError(formData.password);
+    if (passwordError) {
+      errors.password = passwordError;
       if (!firstErrorField) firstErrorField = 'password';
     }
-    
+
     // Enhanced phone validation - strict for Indian mobile numbers
     if (!formData.phone || formData.phone.trim().length === 0) {
       errors.phone = 'Phone number cannot be empty';
@@ -544,8 +351,8 @@ const Register = () => {
     const formattedData = {
       email: sanitizeInput(formData.email, 'email'),
       password: formData.password, // Don't sanitize password (already limited)
-      firstName: sanitizeInput(formData.firstName, 'name'),
-      lastName: sanitizeInput(formData.lastName, 'name'),
+      firstName: sanitizeInput(formData.firstName, 'name').trim(),
+      lastName: sanitizeInput(formData.lastName, 'name').trim(),
       phone: `+91${phoneDigits}`,
       // Optional fields: send null instead of empty string to pass backend validation
       address: formData.address?.trim() || null,
@@ -561,15 +368,15 @@ const Register = () => {
       setSubmissionAttempts(0);
       setLoading(false);
       
-      // Show success modal instead of immediate redirect
-      modal.success(
-        'Registration Successful!',
-        'Your account has been created successfully. You can now login with your credentials.',
-        () => {
-          navigate('/login');
-        },
-        'Go to Login'
-      );
+      // The new account is already signed in
+      const goHome = () => navigate('/');
+      modal.success('Your account has been created successfully.', {
+        title: 'Registration Successful',
+        confirmText: 'Continue',
+        autoDismiss: false,
+        onConfirm: goHome,
+        onDismiss: goHome
+      });
       return;
     } else {
       // Handle specific error cases with user-friendly messages
@@ -619,7 +426,7 @@ const Register = () => {
         setFieldErrors({ ...fieldErrors, phone: 'Invalid phone number' });
         scrollToError('phone');
       } else if (errorMsg.includes('password')) {
-        setError('Password must be at least 8 characters with uppercase, lowercase, number and special character.');
+        setError(PASSWORD_HELP);
         scrollToError('password');
       }
       // Network/Server errors
@@ -663,349 +470,61 @@ const Register = () => {
           {error && <div className="alert alert-error">{error}</div>}
 
           <form onSubmit={handleSubmit} className="auth-form" noValidate>
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="firstName">First Name *</label>
-                <input
-                  ref={firstNameRef}
-                  type="text"
-                  id="firstName"
-                  name="firstName"
-                  value={formData.firstName}
-                  onChange={handleChange}
-                  placeholder="Rajesh"
-                  required
-                  maxLength={50}
-                  autoComplete="given-name"
-                  aria-invalid={!!fieldErrors.firstName}
-                  aria-describedby={fieldErrors.firstName ? 'firstName-error' : undefined}
-                  className={fieldErrors.firstName ? 'input-error' : ''}
-                />
-                {fieldErrors.firstName && (
-                  <span className="field-error" id="firstName-error" role="alert">
-                    {fieldErrors.firstName}
-                  </span>
-                )}
-                {!fieldErrors.firstName && formData.firstName && formData.firstName.length < 2 && (
-                  <small style={{ color: '#ff6b6b' }}>First name must be at least 2 characters</small>
-                )}
-              </div>
+            <NameFields
+              fieldErrors={fieldErrors}
+              firstNameRef={firstNameRef}
+              formData={formData}
+              handleChange={handleChange}
+              lastNameRef={lastNameRef}
+            />
 
-              <div className="form-group">
-                <label htmlFor="lastName">Last Name *</label>
-                <input
-                  ref={lastNameRef}
-                  type="text"
-                  id="lastName"
-                  name="lastName"
-                  value={formData.lastName}
-                  onChange={handleChange}
-                  placeholder="Kumar"
-                  required
-                  maxLength={50}
-                  autoComplete="family-name"
-                  aria-invalid={!!fieldErrors.lastName}
-                  aria-describedby={fieldErrors.lastName ? 'lastName-error' : undefined}
-                  className={fieldErrors.lastName ? 'input-error' : ''}
-                />
-                {fieldErrors.lastName && (
-                  <span className="field-error" id="lastName-error" role="alert">
-                    {fieldErrors.lastName}
-                  </span>
-                )}
-                {!fieldErrors.lastName && formData.lastName && formData.lastName.length < 2 && (
-                  <small style={{ color: '#ff6b6b' }}>Last name must be at least 2 characters</small>
-                )}
-              </div>
-            </div>
+            <EmailField
+              emailRef={emailRef}
+              emailSuggestions={emailSuggestions}
+              fieldErrors={fieldErrors}
+              formData={formData}
+              handleChange={handleChange}
+              handleSuggestionClick={handleSuggestionClick}
+              setShowSuggestions={setShowSuggestions}
+              showSuggestions={showSuggestions}
+              validFields={validFields}
+            />
 
-            <div className="form-group">
-              <label htmlFor="email">Email Address *</label>
-              <div className="email-autocomplete-wrapper">
-                <div className="input-with-validation">
-                  <input
-                    ref={emailRef}
-                    type="email"
-                    id="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    onFocus={() => {
-                      if (emailSuggestions.length > 0 && formData.email.includes('@')) {
-                        setShowSuggestions(true);
-                      }
-                    }}
-                    onBlur={(e) => {
-                      // Check email availability with backend
-                      checkEmailAvailability(e.target.value);
-                      // Delay hiding to allow clicking on suggestions
-                      setTimeout(() => setShowSuggestions(false), 200);
-                    }}
-                    placeholder="rajesh@example.com"
-                    required
-                    maxLength={100}
-                    autoComplete="email"
-                    aria-invalid={!!fieldErrors.email}
-                    aria-describedby={fieldErrors.email ? 'email-error' : undefined}
-                    className={fieldErrors.email ? 'input-error' : ''}
-                  />
-                  {validFields.email === true && (
-                    <span className="validation-check" aria-label="Valid email"></span>
-                  )}
-                  {validFields.email === false && (
-                    <span className="validation-error" aria-label="Invalid email"></span>
-                  )}
-                </div>
-                {showSuggestions && emailSuggestions.length > 0 && (
-                  <ul className="email-suggestions" role="listbox">
-                    {emailSuggestions.map((suggestion, index) => (
-                      <li
-                        key={index}
-                        onClick={() => handleSuggestionClick(suggestion)}
-                        className="suggestion-item"
-                        role="option"
-                        aria-selected={formData.email === suggestion}
-                        tabIndex={0}
-                        onKeyPress={(e) => {
-                          if (e.key === 'Enter') handleSuggestionClick(suggestion);
-                        }}
-                      >
-                        {suggestion}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-              {fieldErrors.email && (
-                <span className="field-error" id="email-error" role="alert">
-                  {fieldErrors.email}
-                </span>
-              )}
-              {!fieldErrors.email && formData.email && !formData.email.includes('@') && (
-                <small style={{ color: '#ff6b6b' }}>Email must contain @ symbol</small>
-              )}
-              {!fieldErrors.email && formData.email && formData.email.includes('@') && !formData.email.includes('.') && (
-                <small style={{ color: '#ff6b6b' }}>Email must contain domain (e.g., gmail.com)</small>
-              )}
-              {!fieldErrors.email && formData.email && validFields.email === false && formData.email.includes('@') && formData.email.includes('.') && (
-                <small style={{ color: '#ff6b6b' }}>Please enter a valid email format</small>
-              )}
-            </div>
+            <PasswordField
+              fieldErrors={fieldErrors}
+              formData={formData}
+              handleChange={handleChange}
+              passwordRef={passwordRef}
+              passwordStrength={passwordStrength}
+              setShowPassword={setShowPassword}
+              showPassword={showPassword}
+            />
 
-            <div className="form-group">
-              <label htmlFor="password">Password *</label>
-              <div className="password-input-wrapper">
-                <input
-                  ref={passwordRef}
-                  type={showPassword ? 'text' : 'password'}
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder="Min. 8 characters"
-                  required
-                  minLength={8}
-                  maxLength={64}
-                  autoComplete="new-password"
-                  aria-invalid={!!fieldErrors.password}
-                  aria-describedby={fieldErrors.password ? 'password-error password-requirements' : 'password-requirements'}
-                  className={fieldErrors.password ? 'input-error' : ''}
-                />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  tabIndex={0}
-                >
-                  {showPassword ? (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
-                  ) : (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
-                  )}
-                </button>
-              </div>
-              {fieldErrors.password && (
-                <span className="field-error" id="password-error" role="alert">
-                  {fieldErrors.password}
-                </span>
-              )}
-              {!fieldErrors.password && formData.password && (
-                <div className="password-strength-indicator" aria-live="polite">
-                  <div className="strength-bar" role="progressbar" aria-valuenow={passwordStrength.score} aria-valuemin="0" aria-valuemax="100">
-                    <div 
-                      className="strength-fill" 
-                      style={{ 
-                        width: `${passwordStrength.score}%`, 
-                        backgroundColor: passwordStrength.color 
-                      }}
-                    ></div>
-                  </div>
-                  <div className="strength-label" style={{ color: passwordStrength.color }}>
-                    {passwordStrength.label}
-                  </div>
-                </div>
-              )}
-              {!fieldErrors.password && !formData.password && (
-                <small id="password-requirements">Must contain uppercase, lowercase, number, and special character (@#$%^&*...)</small>
-              )}
-            </div>
+            <ContactFields
+              addressRef={addressRef}
+              fieldErrors={fieldErrors}
+              formData={formData}
+              handleChange={handleChange}
+              phoneRef={phoneRef}
+              validFields={validFields}
+            />
 
-            <div className="form-group">
-              <label htmlFor="phone">
-                Phone Number * 
-                <span style={{ fontWeight: 'normal', color: '#666', marginLeft: '8px' }}>
-                  (India +91)
-                </span>
-              </label>
-              <div className="input-with-validation">
-                <input
-                  ref={phoneRef}
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  placeholder="9876543210"
-                  maxLength={10}
-                  required
-                  autoComplete="tel"
-                  inputMode="numeric"
-                  pattern="[0-9-]*"
-                  aria-invalid={!!fieldErrors.phone}
-                  aria-describedby={fieldErrors.phone ? 'phone-error' : 'phone-help'}
-                  className={fieldErrors.phone ? 'input-error' : ''}
-                />
-                {validFields.phone === true && (
-                  <span className="validation-check" aria-label="Valid phone number"></span>
-                )}
-                {validFields.phone === false && (
-                  <span className="validation-error" aria-label="Invalid phone number"></span>
-                )}
-              </div>
-              {fieldErrors.phone && (
-                <span className="field-error" id="phone-error" role="alert">
-                  {fieldErrors.phone}
-                </span>
-              )}
-              {!fieldErrors.phone && formData.phone && formData.phone.length < 10 && (
-                <small id="phone-help" style={{ color: '#ff6b6b' }}>
-                  {formData.phone.length}/10 digits - Need {10 - formData.phone.length} more
-                </small>
-              )}
-              {!fieldErrors.phone && (!formData.phone || formData.phone.length === 0) && (
-                <small id="phone-help">10-digit mobile number starting with 6, 7, 8, or 9</small>
-              )}
-              {!fieldErrors.phone && formData.phone && formData.phone.length === 10 && validFields.phone === false && (
-                <small id="phone-help" style={{ color: '#ff6b6b' }}>
-                  Must start with 6, 7, 8, or 9
-                </small>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="address">Address</label>
-              <input
-                ref={addressRef}
-                type="text"
-                id="address"
-                name="address"
-                value={formData.address}
-                onChange={handleChange}
-                placeholder="Plot No. 123, Sector 45"
-                maxLength={100}
-                autoComplete="street-address"
-                aria-invalid={!!fieldErrors.address}
-                aria-describedby={fieldErrors.address ? 'address-error' : undefined}
-                className={fieldErrors.address ? 'input-error' : ''}
-              />
-              {fieldErrors.address && (
-                <span className="field-error" id="address-error" role="alert">
-                  {fieldErrors.address}
-                </span>
-              )}
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="city">City</label>
-                <input
-                  ref={cityRef}
-                  type="text"
-                  id="city"
-                  name="city"
-                  value={formData.city}
-                  onChange={handleChange}
-                  placeholder="Mumbai"
-                  maxLength={50}
-                  autoComplete="address-level2"
-                  aria-invalid={!!fieldErrors.city}
-                  aria-describedby={fieldErrors.city ? 'city-error' : undefined}
-                  className={fieldErrors.city ? 'input-error' : ''}
-                />
-                {fieldErrors.city && (
-                  <span className="field-error" id="city-error" role="alert">
-                    {fieldErrors.city}
-                  </span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="state">State</label>
-                <input
-                  ref={stateRef}
-                  type="text"
-                  id="state"
-                  name="state"
-                  value={formData.state}
-                  onChange={handleChange}
-                  placeholder="Maharashtra"
-                  maxLength={50}
-                  autoComplete="address-level1"
-                  aria-invalid={!!fieldErrors.state}
-                  aria-describedby={fieldErrors.state ? 'state-error' : undefined}
-                  className={fieldErrors.state ? 'input-error' : ''}
-                />
-                {fieldErrors.state && (
-                  <span className="field-error" id="state-error" role="alert">
-                    {fieldErrors.state}
-                  </span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="postalCode">PIN Code</label>
-                <input
-                  ref={postalCodeRef}
-                  type="text"
-                  id="postalCode"
-                  name="postalCode"
-                  value={formData.postalCode}
-                  onChange={handleChange}
-                  placeholder="400001"
-                  maxLength={6}
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  autoComplete="postal-code"
-                  aria-invalid={!!fieldErrors.postalCode}
-                  aria-describedby={fieldErrors.postalCode ? 'postalCode-error' : undefined}
-                  className={fieldErrors.postalCode ? 'input-error' : ''}
-                />
-                {fieldErrors.postalCode && (
-                  <span className="field-error" id="postalCode-error" role="alert">
-                    {fieldErrors.postalCode}
-                  </span>
-                )}
-              </div>
-            </div>
+            <LocationFields
+              cityRef={cityRef}
+              fieldErrors={fieldErrors}
+              formData={formData}
+              handleChange={handleChange}
+              postalCodeRef={postalCodeRef}
+              stateRef={stateRef}
+            />
 
             <div className="form-actions-fixed">
+              <p style={{ textAlign: 'center', marginBottom: '12px', fontSize: '13px', color: '#6b7280' }}>
+                By creating an account you agree to the{' '}
+                <Link to="/terms" target="_blank" className="auth-link">Terms of Service</Link>
+                {' '}and{' '}
+                <Link to="/privacy" target="_blank" className="auth-link">Privacy Policy</Link>.
+              </p>
               <button 
                 type="submit" 
                 className="btn btn-auth-primary" 

@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 public class SystemSettingsController {
 
     private final SystemSettingsRepository settingsRepository;
+    private final com.bookkaro.service.AuditLogService auditLogService;
 
     /**
      * Get all settings (Admin only)
@@ -45,17 +46,6 @@ public class SystemSettingsController {
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
         return ResponseEntity.ok(dtos);
-    }
-
-    /**
-     * Get public/shared settings (accessible to all users)
-     */
-    @GetMapping("/shared-settings")
-    public ResponseEntity<Map<String, String>> getPublicSettings() {
-        List<SystemSettings> settings = settingsRepository.findByIsPublic(true);
-        Map<String, String> publicSettings = new HashMap<>();
-        settings.forEach(s -> publicSettings.put(s.getSettingKey(), s.getSettingValue()));
-        return ResponseEntity.ok(publicSettings);
     }
 
     /**
@@ -90,6 +80,7 @@ public class SystemSettingsController {
                 .build();
 
         SystemSettings saved = settingsRepository.save(setting);
+        auditLogService.logAdmin("SETTING", saved.getId(), "CREATE", Map.of("key", saved.getSettingKey()));
         return ResponseEntity.status(HttpStatus.CREATED).body(convertToDTO(saved));
     }
 
@@ -114,6 +105,7 @@ public class SystemSettingsController {
                         setting.setIsPublic(dto.getIsPublic());
                     }
                     SystemSettings updated = settingsRepository.save(setting);
+                    auditLogService.logAdmin("SETTING", id, "UPDATE", Map.of("key", updated.getSettingKey()));
                     return ResponseEntity.ok(convertToDTO(updated));
                 })
                 .orElse(ResponseEntity.notFound().build());
@@ -133,6 +125,8 @@ public class SystemSettingsController {
                             .orElse(null);
                     if (setting != null) {
                         setting.setSettingValue(entry.getValue());
+                        auditLogService.logAdmin("SETTING", setting.getId(), "UPDATE",
+                                Map.of("key", setting.getSettingKey()));
                         return settingsRepository.save(setting);
                     }
                     return null;
@@ -155,6 +149,7 @@ public class SystemSettingsController {
     public ResponseEntity<Void> deleteSetting(@PathVariable Long id) {
         if (settingsRepository.existsById(id)) {
             settingsRepository.deleteById(id);
+            auditLogService.logAdmin("SETTING", id, "DELETE", Map.of("id", id));
             return ResponseEntity.noContent().build();
         }
         return ResponseEntity.notFound().build();
@@ -177,12 +172,12 @@ public class SystemSettingsController {
         // Contact Information
         createDefaultSetting("contact.email", "support@bookkaro.com", "EMAIL", 
                 "Support email address", "CONTACT", true);
-        createDefaultSetting("contact.phone", "+1 (555) 123-4567", "PHONE", 
+        createDefaultSetting("contact.phone", "", "PHONE", 
                 "Support phone number", "CONTACT", true);
         
         // Pricing
         createDefaultSetting("pricing.service_fee", "99", "NUMBER", 
-                "Service fee per booking (in rupees)", "PRICING", false);
+                "Service fee per booking (in rupees)", "PRICING", true);
         
         // General
         createDefaultSetting("general.platform_name", "BOOK-KARO", "TEXT", 

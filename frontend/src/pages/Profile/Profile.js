@@ -1,12 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { userAPI } from '../../services/api';
+import ProfilePicture from './ProfilePicture';
 import { useModal } from '../../components/Modal/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
+import { useAuth } from '../../context/AuthContext';
+import { getPasswordError } from '../../utils/password';
 import './Profile.css';
+import PasswordChangeForm from './components/PasswordChangeForm';
+import ProfileDetails from './components/ProfileDetails';
 
 const Profile = () => {
   const modal = useModal();
+  const { updateToken } = useAuth();
   const [profile, setProfile] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [showPasswordChange, setShowPasswordChange] = useState(false);
@@ -253,18 +259,9 @@ const Profile = () => {
       errors.currentPassword = 'Current password is required';
     }
     
-    if (!passwordData.newPassword) {
-      errors.newPassword = 'New password is required';
-    } else if (passwordData.newPassword.length < 8) {
-      errors.newPassword = 'Password must be at least 8 characters';
-    } else if (!/[A-Z]/.test(passwordData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one uppercase letter';
-    } else if (!/[a-z]/.test(passwordData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one lowercase letter';
-    } else if (!/\d/.test(passwordData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one number';
-    } else if (!/[@#$%^&*()_+\-=[\]{}|;:,.<>?!]/.test(passwordData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one special character';
+    const passwordError = getPasswordError(passwordData.newPassword);
+    if (passwordError) {
+      errors.newPassword = passwordError;
     }
     
     if (!passwordData.confirmPassword) {
@@ -290,11 +287,12 @@ const Profile = () => {
     }
     
     try {
-      // Note: This endpoint needs to be implemented in backend
-      await userAPI.changePassword({
+      const response = await userAPI.changePassword({
         currentPassword: passwordData.currentPassword,
         newPassword: passwordData.newPassword,
       });
+      // Older tokens are rejected from now on
+      updateToken(response.data.data);
       
       modal.success('Password changed successfully');
       setPasswordData({
@@ -307,7 +305,7 @@ const Profile = () => {
     } catch (err) {
       const errorMsg = err.response?.data?.message || 'Failed to change password';
       modal.error(errorMsg);
-      if (err.response?.status === 401) {
+      if (err.response?.status === 400 && /current password is incorrect/i.test(errorMsg)) {
         setPasswordErrors({ currentPassword: 'Current password is incorrect' });
       }
     }
@@ -422,6 +420,11 @@ const Profile = () => {
             </div>
           </div>
 
+          <ProfilePicture
+            path={profile?.profilePicture}
+            onUploaded={(profilePicture) => setProfile((current) => ({ ...current, profilePicture }))}
+          />
+
           {error && (
             <div className="error-message" role="alert" aria-live="polite">
               {error}
@@ -433,407 +436,34 @@ const Profile = () => {
             </div>
           )}
 
-          {showPasswordChange && (
-            <div className="password-change-section">
-              <div className="section-header">
-                <h2>Change Password</h2>
-                <button 
-                  className="close-btn" 
-                  onClick={() => {
-                    setShowPasswordChange(false);
-                    setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
-                    setPasswordErrors({});
-                  }}
-                  aria-label="Close password change form"
-                >
-                  <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clipRule="evenodd" />
-                  </svg>
-                </button>
-              </div>
-              <form onSubmit={handlePasswordSubmit} className="password-form" noValidate>
-                <div className="form-group">
-                  <label htmlFor="currentPassword">Current Password *</label>
-                  <div className="password-input-wrapper">
-                    <input
-                      type={showCurrentPassword ? 'text' : 'password'}
-                      id="currentPassword"
-                      name="currentPassword"
-                      value={passwordData.currentPassword}
-                      onChange={handlePasswordChange}
-                      aria-required="true"
-                      aria-invalid={!!passwordErrors.currentPassword}
-                      aria-describedby={passwordErrors.currentPassword ? 'currentPassword-error' : undefined}
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                      aria-label={showCurrentPassword ? 'Hide current password' : 'Show current password'}
-                    >
-                      {showCurrentPassword ? (
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                          <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
-                          <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
-                        </svg>
-                      ) : (
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                          <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  {passwordErrors.currentPassword && (
-                    <span className="field-error" id="currentPassword-error" role="alert">
-                      {passwordErrors.currentPassword}
-                    </span>
-                  )}
-                </div>
+          <PasswordChangeForm
+            handlePasswordChange={handlePasswordChange}
+            handlePasswordSubmit={handlePasswordSubmit}
+            passwordData={passwordData}
+            passwordErrors={passwordErrors}
+            setPasswordData={setPasswordData}
+            setPasswordErrors={setPasswordErrors}
+            setShowConfirmPassword={setShowConfirmPassword}
+            setShowCurrentPassword={setShowCurrentPassword}
+            setShowNewPassword={setShowNewPassword}
+            setShowPasswordChange={setShowPasswordChange}
+            showConfirmPassword={showConfirmPassword}
+            showCurrentPassword={showCurrentPassword}
+            showNewPassword={showNewPassword}
+            showPasswordChange={showPasswordChange}
+          />
 
-                <div className="form-group">
-                  <label htmlFor="newPassword">New Password *</label>
-                  <div className="password-input-wrapper">
-                    <input
-                      type={showNewPassword ? 'text' : 'password'}
-                      id="newPassword"
-                      name="newPassword"
-                      value={passwordData.newPassword}
-                      onChange={handlePasswordChange}
-                      aria-required="true"
-                      aria-invalid={!!passwordErrors.newPassword}
-                      aria-describedby={passwordErrors.newPassword ? 'newPassword-error' : 'newPassword-help'}
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      onClick={() => setShowNewPassword(!showNewPassword)}
-                      aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
-                    >
-                      {showNewPassword ? (
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                          <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
-                          <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
-                        </svg>
-                      ) : (
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                          <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  {passwordErrors.newPassword ? (
-                    <span className="field-error" id="newPassword-error" role="alert">
-                      {passwordErrors.newPassword}
-                    </span>
-                  ) : (
-                    <span className="field-help" id="newPassword-help">
-                      Must be at least 8 characters with uppercase, lowercase, and number
-                    </span>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="confirmPassword">Confirm New Password *</label>
-                  <div className="password-input-wrapper">
-                    <input
-                      type={showConfirmPassword ? 'text' : 'password'}
-                      id="confirmPassword"
-                      name="confirmPassword"
-                      value={passwordData.confirmPassword}
-                      onChange={handlePasswordChange}
-                      aria-required="true"
-                      aria-invalid={!!passwordErrors.confirmPassword}
-                      aria-describedby={passwordErrors.confirmPassword ? 'confirmPassword-error' : undefined}
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                      aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
-                    >
-                      {showConfirmPassword ? (
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                          <path fillRule="evenodd" d="M3.707 2.293a1 1 0 00-1.414 1.414l14 14a1 1 0 001.414-1.414l-1.473-1.473A10.014 10.014 0 0019.542 10C18.268 5.943 14.478 3 10 3a9.958 9.958 0 00-4.512 1.074l-1.78-1.781zm4.261 4.26l1.514 1.515a2.003 2.003 0 012.45 2.45l1.514 1.514a4 4 0 00-5.478-5.478z" clipRule="evenodd" />
-                          <path d="M12.454 16.697L9.75 13.992a4 4 0 01-3.742-3.741L2.335 6.578A9.98 9.98 0 00.458 10c1.274 4.057 5.065 7 9.542 7 .847 0 1.669-.105 2.454-.303z" />
-                        </svg>
-                      ) : (
-                        <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                          <path d="M10 12a2 2 0 100-4 2 2 0 000 4z" />
-                          <path fillRule="evenodd" d="M.458 10C1.732 5.943 5.522 3 10 3s8.268 2.943 9.542 7c-1.274 4.057-5.064 7-9.542 7S1.732 14.057.458 10zM14 10a4 4 0 11-8 0 4 4 0 018 0z" clipRule="evenodd" />
-                        </svg>
-                      )}
-                    </button>
-                  </div>
-                  {passwordErrors.confirmPassword && (
-                    <span className="field-error" id="confirmPassword-error" role="alert">
-                      {passwordErrors.confirmPassword}
-                    </span>
-                  )}
-                </div>
-
-                <div className="form-actions">
-                  <button type="submit" className="btn btn-primary">
-                    Change Password
-                  </button>
-                  {/* Removed duplicate Cancel button - X button in header already provides this functionality */}
-                </div>
-              </form>
-            </div>
-          )}
-
-          {isEditing ? (
-            <form onSubmit={handleSubmit} className="profile-form" noValidate>
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="firstName">First Name *</label>
-                  <input
-                    type="text"
-                    id="firstName"
-                    name="firstName"
-                    value={formData.firstName}
-                    onChange={handleChange}
-                    onBlur={(e) => {
-                      setFormData(prev => ({ ...prev, firstName: e.target.value.trim() }));
-                    }}
-                    autoComplete="given-name"
-                    aria-required="true"
-                    aria-invalid={!!fieldErrors.firstName}
-                    aria-describedby={fieldErrors.firstName ? 'firstName-error' : undefined}
-                  />
-                  {fieldErrors.firstName && (
-                    <span className="field-error" id="firstName-error" role="alert">
-                      {fieldErrors.firstName}
-                    </span>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="lastName">Last Name *</label>
-                  <input
-                    type="text"
-                    id="lastName"
-                    name="lastName"
-                    value={formData.lastName}
-                    onChange={handleChange}
-                    onBlur={(e) => {
-                      setFormData(prev => ({ ...prev, lastName: e.target.value.trim() }));
-                    }}
-                    autoComplete="family-name"
-                    aria-required="true"
-                    aria-invalid={!!fieldErrors.lastName}
-                    aria-describedby={fieldErrors.lastName ? 'lastName-error' : undefined}
-                  />
-                  {fieldErrors.lastName && (
-                    <span className="field-error" id="lastName-error" role="alert">
-                      {fieldErrors.lastName}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="phone">Phone Number *</label>
-                <input
-                  type="tel"
-                  id="phone"
-                  name="phone"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  onBlur={(e) => {
-                    setFormData(prev => ({ ...prev, phone: e.target.value.trim() }));
-                  }}
-                  autoComplete="tel"
-                  placeholder="+91 98765 43210"
-                  aria-required="true"
-                  aria-invalid={!!fieldErrors.phone}
-                  aria-describedby={fieldErrors.phone ? 'phone-error' : undefined}
-                />
-                {fieldErrors.phone && (
-                  <span className="field-error" id="phone-error" role="alert">
-                    {fieldErrors.phone}
-                  </span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="address">Address</label>
-                <input
-                  type="text"
-                  id="address"
-                  name="address"
-                  value={formData.address}
-                  onChange={handleChange}
-                  onBlur={(e) => {
-                    setFormData(prev => ({ ...prev, address: e.target.value.trim() }));
-                  }}
-                  autoComplete="address-line1"
-                  placeholder="Plot No. 123, Sector 45, Road Name"
-                  aria-invalid={!!fieldErrors.address}
-                  aria-describedby={fieldErrors.address ? 'address-error' : undefined}
-                />
-                {fieldErrors.address && (
-                  <span className="field-error" id="address-error" role="alert">
-                    {fieldErrors.address}
-                  </span>
-                )}
-              </div>
-
-              <div className="form-row">
-                <div className="form-group">
-                  <label htmlFor="city">City</label>
-                  <input
-                    type="text"
-                    id="city"
-                    name="city"
-                    value={formData.city}
-                    onChange={handleChange}
-                    onBlur={(e) => {
-                      setFormData(prev => ({ ...prev, city: e.target.value.trim() }));
-                    }}
-                    autoComplete="address-level2"
-                    placeholder="Mumbai"
-                    aria-invalid={!!fieldErrors.city}
-                    aria-describedby={fieldErrors.city ? 'city-error' : undefined}
-                  />
-                  {fieldErrors.city && (
-                    <span className="field-error" id="city-error" role="alert">
-                      {fieldErrors.city}
-                    </span>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="state">State</label>
-                  <input
-                    type="text"
-                    id="state"
-                    name="state"
-                    value={formData.state}
-                    onChange={handleChange}
-                    onBlur={(e) => {
-                      setFormData(prev => ({ ...prev, state: e.target.value.trim() }));
-                    }}
-                    autoComplete="address-level1"
-                    placeholder="Maharashtra"
-                    aria-invalid={!!fieldErrors.state}
-                    aria-describedby={fieldErrors.state ? 'state-error' : undefined}
-                  />
-                  {fieldErrors.state && (
-                    <span className="field-error" id="state-error" role="alert">
-                      {fieldErrors.state}
-                    </span>
-                  )}
-                </div>
-
-                <div className="form-group">
-                  <label htmlFor="postalCode">Postal Code</label>
-                  <input
-                    type="text"
-                    id="postalCode"
-                    name="postalCode"
-                    value={formData.postalCode}
-                    onChange={handleChange}
-                    onBlur={(e) => {
-                      setFormData(prev => ({ ...prev, postalCode: e.target.value.trim() }));
-                    }}
-                    autoComplete="postal-code"
-                    placeholder="400001"
-                    maxLength="6"
-                    aria-invalid={!!fieldErrors.postalCode}
-                    aria-describedby={fieldErrors.postalCode ? 'postalCode-error' : undefined}
-                  />
-                  {fieldErrors.postalCode && (
-                    <span className="field-error" id="postalCode-error" role="alert">
-                      {fieldErrors.postalCode}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="form-actions">
-                <button type="submit" className="btn btn-primary">
-                  Save Changes
-                </button>
-                <button type="button" className="btn btn-outline" onClick={handleCancelEdit}>
-                  Cancel
-                </button>
-              </div>
-            </form>
-          ) : (
-            <div className="profile-info">
-              <div className="info-card" role="region" aria-label="Personal Information">
-                <div className="card-header">
-                  <h3>Personal Information</h3>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Name:</span>
-                  <span className="info-value">
-                    {profile?.firstName} {profile?.lastName}
-                  </span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Email:</span>
-                  <div className="info-value-with-action">
-                    <span className="info-value">{profile?.email}</span>
-                    <button 
-                      className="copy-btn" 
-                      onClick={() => copyToClipboard(profile?.email, 'Email')}
-                      aria-label="Copy email to clipboard"
-                      title="Copy email"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" />
-                        <path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Phone:</span>
-                  <div className="info-value-with-action">
-                    <span className="info-value">{profile?.phone}</span>
-                    <button 
-                      className="copy-btn" 
-                      onClick={() => copyToClipboard(profile?.phone, 'Phone')}
-                      aria-label="Copy phone to clipboard"
-                      title="Copy phone"
-                    >
-                      <svg width="16" height="16" viewBox="0 0 20 20" fill="currentColor">
-                        <path d="M8 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" />
-                        <path d="M6 3a2 2 0 00-2 2v11a2 2 0 002 2h8a2 2 0 002-2V5a2 2 0 00-2-2 3 3 0 01-3 3H9a3 3 0 01-3-3z" />
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="section-separator"></div>
-
-              <div className="info-card" role="region" aria-label="Address Information">
-                <div className="card-header">
-                  <h3>Address Information</h3>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Street:</span>
-                  <span className="info-value">{profile?.address || 'Not provided'}</span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">City:</span>
-                  <span className="info-value">{profile?.city || 'Not provided'}</span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">State:</span>
-                  <span className="info-value">{profile?.state || 'Not provided'}</span>
-                </div>
-                <div className="info-row">
-                  <span className="info-label">Postal Code:</span>
-                  <span className="info-value">{profile?.postalCode || 'Not provided'}</span>
-                </div>
-              </div>
-            </div>
-          )}
+          <ProfileDetails
+            copyToClipboard={copyToClipboard}
+            fieldErrors={fieldErrors}
+            formData={formData}
+            handleCancelEdit={handleCancelEdit}
+            handleChange={handleChange}
+            handleSubmit={handleSubmit}
+            isEditing={isEditing}
+            profile={profile}
+            setFormData={setFormData}
+          />
         </div>
       </div>
     </div>

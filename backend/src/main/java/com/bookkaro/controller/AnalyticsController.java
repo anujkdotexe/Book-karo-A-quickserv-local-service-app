@@ -63,10 +63,10 @@ public class AnalyticsController {
         // Find vendor by authenticated user's email
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found: " + email));
+                .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("User not found: " + email));
         
         Vendor vendor = vendorRepository.findByUserId(user.getId())
-                .orElseThrow(() -> new RuntimeException("Vendor not found for user: " + email));
+                .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("Vendor not found for user: " + email));
         
         AnalyticsDto analytics = analyticsService.getVendorAnalytics(vendor.getId(), days);
         return ResponseEntity.ok(

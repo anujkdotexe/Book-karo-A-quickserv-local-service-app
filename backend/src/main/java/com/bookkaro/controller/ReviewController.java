@@ -1,4 +1,7 @@
 package com.bookkaro.controller;
+import com.bookkaro.exception.ResourceNotFoundException;
+import com.bookkaro.service.RateLimiterService;
+import java.time.Duration;
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.dto.CreateReviewRequest;
 import com.bookkaro.dto.ReviewDto;
@@ -33,6 +36,8 @@ public class ReviewController {
     private final BookingRepository bookingRepository;
     private final ServiceRepository serviceRepository;
     private final UserRepository userRepository;
+    private final RateLimiterService rateLimiter;
+    private final com.bookkaro.service.VendorService vendorService;
 
     @PostMapping
     @Transactional
@@ -42,11 +47,11 @@ public class ReviewController {
         
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         // Verify booking exists and is completed
         Booking booking = bookingRepository.findById(request.getBookingId())
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
 
         if (!booking.getUser().getId().equals(user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -79,6 +84,7 @@ public class ReviewController {
 
         // Update service average rating
         updateServiceAverageRating(booking.getService().getId());
+        vendorService.refreshRating(booking.getService().getVendor().getId());
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Review created successfully", convertToDto(review)));
@@ -90,7 +96,7 @@ public class ReviewController {
             @RequestParam(required = false) Integer rating) {
         
         Service service = serviceRepository.findById(serviceId)
-                .orElseThrow(() -> new RuntimeException("Service not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found"));
 
         List<Review> reviews;
         if (rating != null && rating >= 1 && rating <= 5) {
@@ -112,7 +118,7 @@ public class ReviewController {
         
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         List<Review> reviews = reviewRepository.findByUserOrderByCreatedAtDesc(user);
 
@@ -124,6 +130,7 @@ public class ReviewController {
     }
 
     @PutMapping("/{id}")
+    @Transactional
     public ResponseEntity<ApiResponse<ReviewDto>> updateReview(
             @PathVariable Long id,
             @Valid @RequestBody CreateReviewRequest request,
@@ -131,10 +138,10 @@ public class ReviewController {
         
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
 
         if (!review.getUser().getId().equals(user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -149,21 +156,23 @@ public class ReviewController {
 
         // Update service average rating
         updateServiceAverageRating(review.getService().getId());
+        vendorService.refreshRating(review.getVendor().getId());
 
         return ResponseEntity.ok(ApiResponse.success("Review updated successfully", convertToDto(review)));
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<ApiResponse<String>> deleteReview(
             @PathVariable Long id,
             Authentication authentication) {
         
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
 
         if (!review.getUser().getId().equals(user.getId())) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -171,10 +180,12 @@ public class ReviewController {
         }
 
         Long serviceId = review.getService().getId();
+        Long vendorId = review.getVendor().getId();
         reviewRepository.delete(review);
 
         // Update service average rating
         updateServiceAverageRating(serviceId);
+        vendorService.refreshRating(vendorId);
 
         return ResponseEntity.ok(ApiResponse.success("Review deleted successfully", null));
     }
@@ -188,11 +199,17 @@ public class ReviewController {
         // Verify user is authenticated
         String email = authentication.getName();
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
         
         Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Review not found"));
-        
+                .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
+
+        rateLimiter.check("helpful:" + user.getId(), 30, Duration.ofMinutes(10));
+        // One vote per user and review per day; a repeat is ignored
+        if (!rateLimiter.tryAcquire("helpful:" + user.getId() + ":" + id, 1, Duration.ofDays(1))) {
+            return ResponseEntity.ok(ApiResponse.success("Already marked as helpful", review.getHelpfulCount()));
+        }
+
         // Log the helpful vote for audit trail
         log.info("User {} (ID: {}) marked review {} as helpful for service {}", 
                 user.getFullName(), user.getId(), review.getId(), review.getService().getId());
@@ -205,7 +222,7 @@ public class ReviewController {
 
     private void updateServiceAverageRating(Long serviceId) {
         Service service = serviceRepository.findById(serviceId)
-                .orElseThrow(() -> new RuntimeException("Service not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Service not found"));
 
         Double averageRating = reviewRepository.findAverageRatingByServiceId(serviceId);
         service.setAverageRating(averageRating != null ? 

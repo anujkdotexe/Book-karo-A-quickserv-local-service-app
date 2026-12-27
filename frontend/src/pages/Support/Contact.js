@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
 import { useModal } from '../../components/Modal/Modal';
+import api from '../../services/api';
+import { useContactInfo } from '../../services/settingsAPI';
 import './Support.css';
+
+// Accepts "+91 98765 43210" as well as a bare 10 digit number
+const toLocalPhone = (phone) => {
+  const digits = phone.replace(/\D/g, '');
+  return digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits;
+};
 
 const Contact = () => {
   const modal = useModal();
+  const contact = useContactInfo();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -42,7 +51,7 @@ const Contact = () => {
     if (!formData.phone.trim()) {
       errors.phone = 'Phone number is required';
     } else {
-      const phoneDigits = formData.phone.replace(/\D/g, '');
+      const phoneDigits = toLocalPhone(formData.phone);
       if (!/^[6-9]\d{9}$/.test(phoneDigits)) {
         errors.phone = 'Phone must be exactly 10 digits starting with 6-9';
       }
@@ -75,52 +84,30 @@ const Contact = () => {
     setLoading(true);
     
     try {
-      // Submit contact form to backend
-      const baseUrl = import.meta.env.VITE_API_URL ? import.meta.env.VITE_API_URL.replace('/api/v1', '') : 'http://localhost:8081';
-      
-      const response = await fetch(`${baseUrl}/api/v1/public/contact`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          email: formData.email.trim(),
-          phone: formData.phone.trim(),
-          subject: formData.subject.trim(),
-          message: formData.message.trim()
-        })
+      const response = await api.post('/contact', {
+        name: formData.name.trim(),
+        email: formData.email.trim(),
+        phone: `+91${toLocalPhone(formData.phone)}`,
+        subject: formData.subject.trim(),
+        message: formData.message.trim()
       });
-      
-      if (response.ok) {
-        modal.success('Thank you for contacting us! We\'ll get back to you within 24 hours.');
-        setFormData({
-          name: '',
-          email: '',
-          phone: '',
-          subject: '',
-          message: ''
-        });
-      } else {
-        const errorData = await response.json();
-        modal.error(errorData.message || 'Failed to submit contact form. Please try again.');
+
+      if (!response.data.success) {
+        modal.error(response.data.message || 'Failed to submit contact form. Please try again.');
+        return;
       }
+
+      modal.success('Thank you for contacting us! Your message has been sent.');
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        subject: '',
+        message: ''
+      });
     } catch (error) {
-      console.error('Contact form error:', error);
-      // Network error or endpoint not available
-      if (error.message.includes('Failed to fetch') || error.message.includes('NetworkError')) {
-        modal.warning('Your message has been recorded. We\'ll contact you soon at the provided email/phone.');
-        setFormData({
-          name: '',
-          email: '',
-          phone: '',
-          subject: '',
-          message: ''
-        });
-        console.log('Contact form data (offline):', formData);
-      } else {
-        modal.error('Unable to submit contact form. Please try emailing us directly at support@bookkaro.com');
-      }
+      // The form keeps its values so nothing typed is lost
+      modal.error(error.response?.data?.message || 'Your message was not sent. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -135,51 +122,35 @@ const Contact = () => {
             <p>Have a question? We're here to help!</p>
           </div>
 
-          <div className="contact-grid">
-            <div className="contact-info">
-              <div className="contact-card">
-                <div className="contact-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                    <circle cx="12" cy="10" r="3" />
-                  </svg>
-                </div>
-                <h3>Visit Us</h3>
-                <p>123 Service Street<br />Mumbai, Maharashtra 400001<br />India</p>
-              </div>
+          <div className="contact-grid" style={contact.phone || contact.email ? undefined : { gridTemplateColumns: '1fr' }}>
+            {(contact.phone || contact.email) && (
+              <div className="contact-info">
+                {contact.phone && (
+                  <div className="contact-card">
+                    <div className="contact-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                      </svg>
+                    </div>
+                    <h3>Call Us</h3>
+                    <p><a href={`tel:${contact.phone.replace(/\s/g, '')}`}>{contact.phone}</a></p>
+                  </div>
+                )}
 
-              <div className="contact-card">
-                <div className="contact-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
-                  </svg>
-                </div>
-                <h3>Call Us</h3>
-                <p>+91 98765 43210<br />Mon-Sat: 9 AM - 6 PM IST</p>
+                {contact.email && (
+                  <div className="contact-card">
+                    <div className="contact-icon">
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                        <polyline points="22,6 12,13 2,6" />
+                      </svg>
+                    </div>
+                    <h3>Email Us</h3>
+                    <p><a href={`mailto:${contact.email}`}>{contact.email}</a></p>
+                  </div>
+                )}
               </div>
-
-              <div className="contact-card">
-                <div className="contact-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
-                    <polyline points="22,6 12,13 2,6" />
-                  </svg>
-                </div>
-                <h3>Email Us</h3>
-                <p>support@bookkaro.com<br />info@bookkaro.com</p>
-              </div>
-
-              <div className="contact-card">
-                <div className="contact-icon">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="10" />
-                    <polyline points="12 6 12 12 16 14" />
-                  </svg>
-                </div>
-                <h3>Business Hours</h3>
-                <p>Monday - Saturday<br />9:00 AM - 6:00 PM IST<br />Sunday: Closed</p>
-              </div>
-            </div>
+            )}
 
             <div className="contact-form-container">
               <h2>Send us a Message</h2>

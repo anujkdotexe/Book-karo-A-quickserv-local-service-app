@@ -22,7 +22,6 @@ export const navigateTo = (path, options = {}) => {
     navigate(path, options);
   } else {
     // Fallback to window.location.href
-    console.warn('React Router navigate not available, falling back to window.location.href');
     window.location.href = path;
   }
 };
@@ -59,7 +58,6 @@ export const logoutAndRedirect = () => {
   try {
     window.dispatchEvent(new CustomEvent('user-logout'));
   } catch (e) {
-    console.warn('Failed to dispatch logout event:', e);
   }
   
   // Navigate to login
@@ -79,7 +77,6 @@ export const handleSessionExpired = () => {
   try {
     window.dispatchEvent(new CustomEvent('user-logout'));
   } catch (e) {
-    console.warn('Failed to dispatch logout event:', e);
   }
   
   // Show session expired notification
@@ -89,7 +86,6 @@ export const handleSessionExpired = () => {
     });
     window.dispatchEvent(event);
   } catch (e) {
-    console.warn('Failed to dispatch session expired event:', e);
   }
   
   // Redirect to login after a brief delay

@@ -295,10 +295,6 @@ const Login = () => {
             </p>
           </details>
 
-          <div style={{ marginTop: '16px', padding: '12px 16px', background: '#fffbeb', borderRadius: '8px', border: '1px solid #f59e0b', fontSize: '13px', color: '#92400e', lineHeight: '1.6' }}>
-            <strong>Please note:</strong> The backend is hosted on a free tier and may take <strong>50 seconds or more</strong> to respond on first load. If login appears stuck, please wait — the server is waking up.
-          </div>
-
           <p className="auth-footer" style={{ textAlign: 'center', marginTop: '24px', fontSize: '14px', color: '#6b7280' }}>
             Don't have an account?{' '}
             <Link to="/register" className="auth-link" style={{ color: 'var(--royal-blue)', fontWeight: '600', textDecoration: 'none' }}>

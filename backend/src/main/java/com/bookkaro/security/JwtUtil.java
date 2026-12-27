@@ -8,6 +8,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.security.GeneralSecurityException;
+import java.util.HexFormat;
 import java.security.Key;
 import java.util.Date;
 import java.util.HashMap;
@@ -16,6 +20,8 @@ import java.util.function.Function;
 
 @Component
 public class JwtUtil {
+    private static final String PASSWORD_VERSION_CLAIM = "pv";
+
     @Value("${jwt.secret}")
     private String secret;
 
@@ -28,6 +34,7 @@ public class JwtUtil {
 
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
+        claims.put(PASSWORD_VERSION_CLAIM, passwordVersion(userDetails.getPassword()));
         return createToken(claims, userDetails.getUsername());
     }
 
@@ -43,7 +50,24 @@ public class JwtUtil {
 
     public Boolean validateToken(String token, UserDetails userDetails) {
         final String username = extractUsername(token);
-        return (username.equals(userDetails.getUsername()) && !isTokenExpired(token));
+        String version = extractClaim(token, claims -> claims.get(PASSWORD_VERSION_CLAIM, String.class));
+        return username.equals(userDetails.getUsername())
+                && !isTokenExpired(token)
+                && passwordVersion(userDetails.getPassword()).equals(version);
+    }
+
+    /**
+     * Keyed fingerprint of the stored password hash. A password change or reset changes it,
+     * which rejects every token issued before, without needing a database column.
+     */
+    private String passwordVersion(String passwordHash) {
+        try {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(), "HmacSHA256"));
+            return HexFormat.of().formatHex(mac.doFinal(passwordHash.getBytes()), 0, 8);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HmacSHA256 is not available", e);
+        }
     }
 
     public String extractUsername(String token) {

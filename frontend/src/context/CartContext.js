@@ -16,18 +16,9 @@ export const CartProvider = ({ children }) => {
   const [cartItems, setCartItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const { token } = useAuth();
-
-  // Don't clear cart on logout - user may logout accidentally
-  // Cart persists in localStorage for better UX
-  // useEffect(() => {
-  //   const handleLogout = () => {
-  //     setCartItems([]);
-  //     localStorage.removeItem('cart');
-  //   };
-  //
-  //   window.addEventListener('user-logout', handleLogout);
-  //   return () => window.removeEventListener('user-logout', handleLogout);
-  // }, []);
+  // The token the cart was last loaded for; until it matches, an empty cart means "not known yet"
+  const [loadedFor, setLoadedFor] = useState();
+  const loaded = loadedFor === token;
 
   // Load cart from backend on mount (if authenticated)
   useEffect(() => {
@@ -36,6 +27,7 @@ export const CartProvider = ({ children }) => {
     } else {
       // If not authenticated, load from localStorage
       loadCartFromLocalStorage();
+      setLoadedFor(token);
     }
   }, [token]);
 
@@ -49,6 +41,7 @@ export const CartProvider = ({ children }) => {
       loadCartFromLocalStorage();
     } finally {
       setLoading(false);
+      setLoadedFor(token);
     }
   };
 
@@ -86,9 +79,7 @@ export const CartProvider = ({ children }) => {
       // Use backend API
       try {
         const response = await cartAPI.addToCart(service.id, 1);
-        
-        console.log('Add to cart response:', response.data);
-        
+
         // Check if the backend returned success
         if (response.data && response.data.success === true) {
           // Refresh cart after successful addition
@@ -96,15 +87,12 @@ export const CartProvider = ({ children }) => {
             await loadCartFromBackend();
           } catch (loadError) {
             // If refresh fails, still count as success since item was added
-            console.warn('Cart refresh failed, but item was added:', loadError);
           }
           return { success: true, message: response.data.message || 'Item added to cart' };
         } else {
-          console.error('Backend returned non-success:', response.data);
           return { success: false, message: response.data?.message || 'Failed to add to cart' };
         }
       } catch (error) {
-        console.error('Add to cart error:', error);
         return { success: false, message: error.response?.data?.message || 'Failed to add to cart' };
       }
     } else {
@@ -140,12 +128,13 @@ export const CartProvider = ({ children }) => {
         await cartAPI.removeFromCart(cartItemId);
         await loadCartFromBackend(); // Refresh cart
       } catch (error) {
-        console.error('Failed to remove from cart');
+        return false;
       }
     } else {
       // Use localStorage
       setCartItems(prevItems => prevItems.filter(item => item.id !== cartItemId));
     }
+    return true;
   };
 
   const clearCart = async () => {
@@ -155,26 +144,24 @@ export const CartProvider = ({ children }) => {
         await cartAPI.clearCart();
         setCartItems([]);
       } catch (error) {
-        console.error('Failed to clear cart');
+        return false;
       }
     } else {
       // Use localStorage
       setCartItems([]);
       localStorage.removeItem('cart');
     }
+    return true;
   };
 
   const isInCart = (serviceId) => {
-    // Check using id property (standardized)
-    return cartItems.some(item => item.id === serviceId);
+    // Server items have their own id and a serviceId; guest items use the service id for both
+    return cartItems.some(item => (item.serviceId ?? item.id) === serviceId);
   };
 
   const getCartTotal = () => {
-    return cartItems.reduce((total, item) => {
-      const price = item.price || 0;
-      const quantity = item.quantity || 1;
-      return total + (price * quantity);
-    }, 0);
+    // Every cart line is a single booking
+    return cartItems.reduce((total, item) => total + (item.price || 0), 0);
   };
 
   const getCartCount = () => {
@@ -189,7 +176,9 @@ export const CartProvider = ({ children }) => {
     isInCart,
     getCartTotal,
     getCartCount,
-    loading
+    loading,
+    loaded,
+    refreshCart: loadCartFromBackend
   };
 
   return (

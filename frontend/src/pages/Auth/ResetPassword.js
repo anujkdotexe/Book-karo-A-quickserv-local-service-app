@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useModal } from '../../components/Modal/Modal';
 import api from '../../services/api';
+import { getPasswordError } from '../../utils/password';
 import './Auth.css';
 
 const ResetPassword = () => {
@@ -29,18 +30,9 @@ const ResetPassword = () => {
   const validateForm = () => {
     const errors = {};
 
-    if (!formData.newPassword) {
-      errors.newPassword = 'Password is required';
-    } else if (formData.newPassword.length < 8) {
-      errors.newPassword = 'Password must be at least 8 characters';
-    } else if (!/[A-Z]/.test(formData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one uppercase letter';
-    } else if (!/[a-z]/.test(formData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one lowercase letter';
-    } else if (!/[0-9]/.test(formData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one number';
-    } else if (!/[!@#$%^&*(),.?":{}|<>]/.test(formData.newPassword)) {
-      errors.newPassword = 'Password must contain at least one special character';
+    const passwordError = getPasswordError(formData.newPassword);
+    if (passwordError) {
+      errors.newPassword = passwordError;
     }
 
     if (!formData.confirmPassword) {

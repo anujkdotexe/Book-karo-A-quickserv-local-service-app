@@ -30,6 +30,7 @@ public class User {
     @Column(nullable = false, unique = true, length = 100)
     private String email;
 
+    @JsonIgnore
     @Column(nullable = false)
     private String password;
 
@@ -76,9 +77,11 @@ public class User {
     private Boolean isActive = true;
 
     // Password reset fields
+    @JsonIgnore
     @Column(name = "reset_token", length = 100)
     private String resetToken;
 
+    @JsonIgnore
     @Column(name = "reset_token_expiry")
     private LocalDateTime resetTokenExpiry;
 
@@ -186,10 +189,12 @@ public class User {
         return UserRole.USER;
     }
 
-    // Backward compatibility - set role (sets legacy column and adds to roles set)
+    // Replaces all roles with the given one (and keeps the legacy column in step).
+    // Use addRole to grant an additional role.
     public void setRole(UserRole role) {
         this.primaryRole = role;
         if (this.roles == null) this.roles = new HashSet<>();
+        this.roles.clear();
         this.roles.add(role);
     }
     
@@ -231,6 +236,11 @@ public class User {
     public void removeRole(UserRole role) {
         if (this.roles != null) {
             this.roles.remove(role);
+        }
+        // Keep the legacy 'role' column in step
+        if (this.primaryRole == role) {
+            this.primaryRole = null;
+            this.primaryRole = getRole();
         }
     }
 

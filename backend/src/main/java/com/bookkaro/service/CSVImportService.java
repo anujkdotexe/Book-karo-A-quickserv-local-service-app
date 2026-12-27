@@ -31,10 +31,12 @@ public class CSVImportService {
     private final VendorRepository vendorRepository;
     private final ServiceRepository serviceRepository;
     private final PasswordEncoder passwordEncoder;
+    private final com.bookkaro.repository.CategoryRepository categoryRepository;
     
     /**
      * Import users from CSV file
-     * Expected columns: firstName,lastName,email,password,phone,address,city,state,postalCode,role
+     * Expected columns: firstName,lastName,email,phone,address,city,state,postalCode,role
+     * A password column is ignored: every account gets a random one and has to reset it.
      */
     public ImportResult importUsers(MultipartFile file) {
         ImportResult result = new ImportResult();
@@ -64,7 +66,7 @@ public class CSVImportService {
                     user.setLastName(csvRecord.get("lastName"));
                     user.setFullName(csvRecord.get("firstName") + " " + csvRecord.get("lastName"));
                     user.setEmail(email);
-                    user.setPassword(passwordEncoder.encode(csvRecord.get("password")));
+                    user.setPassword(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
                     user.setPhone(csvRecord.get("phone"));
                     user.setAddress(csvRecord.get("address"));
                     user.setCity(csvRecord.get("city"));
@@ -81,7 +83,7 @@ public class CSVImportService {
                     result.addSuccess(email);
                     
                 } catch (Exception e) {
-                    result.addError("Row " + csvParser.getCurrentLineNumber() + ": " + e.getMessage());
+                    result.addError("Row " + (csvRecord.getRecordNumber() + 1) + ": " + e.getMessage());
                     logger.error("Error importing user from CSV row {}: {}", 
                             csvParser.getCurrentLineNumber(), e.getMessage());
                 }
@@ -107,6 +109,7 @@ public class CSVImportService {
      */
     public ImportResult importVendors(MultipartFile file) {
         ImportResult result = new ImportResult();
+        java.util.Set<Long> linkedOwners = new java.util.HashSet<>();
         
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8));
@@ -128,7 +131,16 @@ public class CSVImportService {
                         continue;
                     }
                     
+                    // Every vendor needs an account to manage it: import or register the user first
+                    String vendorEmail = csvRecord.get("email");
+                    User owner = userRepository.findByEmail(vendorEmail)
+                            .orElseThrow(() -> new IllegalArgumentException("No user account for " + vendorEmail));
+                    if (owner.getVendor() != null || !linkedOwners.add(owner.getId())) {
+                        throw new IllegalArgumentException(vendorEmail + " already has a vendor profile");
+                    }
+                    
                     Vendor vendor = Vendor.builder()
+                            .user(owner)
                             .vendorCode(vendorCode)
                             .businessName(csvRecord.get("businessName"))
                             .primaryCategory(csvRecord.get("primaryCategory"))
@@ -140,17 +152,18 @@ public class CSVImportService {
                             .availability(csvRecord.get("availability"))
                             .yearsOfExperience(Integer.parseInt(csvRecord.get("yearsOfExperience")))
                             .description(csvRecord.get("description"))
-                            .averageRating(new BigDecimal("4.0"))
                             .totalReviews(0)
                             .isActive(true)
                             .isVerified(false)
                             .build();
                     
                     vendorRepository.save(vendor);
+                    owner.addRole(User.UserRole.VENDOR);
+                    userRepository.save(owner);
                     result.addSuccess(vendorCode);
                     
                 } catch (Exception e) {
-                    result.addError("Row " + csvParser.getCurrentLineNumber() + ": " + e.getMessage());
+                    result.addError("Row " + (csvRecord.getRecordNumber() + 1) + ": " + e.getMessage());
                     logger.error("Error importing vendor from CSV row {}: {}", 
                             csvParser.getCurrentLineNumber(), e.getMessage());
                 }
@@ -192,19 +205,32 @@ public class CSVImportService {
                     Vendor vendor = vendorRepository.findByVendorCode(vendorCode)
                             .orElseThrow(() -> new IllegalArgumentException("Vendor not found: " + vendorCode));
                     
+                    if (vendor.getUser() == null) {
+                        throw new IllegalArgumentException("Vendor has no user account: " + vendorCode);
+                    }
+                    String categoryName = csvRecord.get("category");
+                    com.bookkaro.model.Category category = categoryRepository.findFirstByNameIgnoreCase(categoryName)
+                            .orElseThrow(() -> new IllegalArgumentException("Unknown category: " + categoryName));
+                    BigDecimal price = new BigDecimal(csvRecord.get("price"));
+                    int duration = Integer.parseInt(csvRecord.get("durationMinutes"));
+                    if (price.signum() <= 0 || duration <= 0) {
+                        throw new IllegalArgumentException("Price and duration must be positive");
+                    }
+                    
                     Service service = Service.builder()
                             .serviceName(csvRecord.get("serviceName"))
                             .description(csvRecord.get("description"))
-                            .categoryLegacy(csvRecord.get("category"))
-                            .price(new BigDecimal(csvRecord.get("price")))
-                            .durationMinutes(Integer.parseInt(csvRecord.get("durationMinutes")))
+                            .category(category)
+                            .categoryLegacy(category.getName())
+                            .price(price)
+                            .durationMinutes(duration)
                             .address(csvRecord.get("address"))
                             .city(csvRecord.get("city"))
                             .state(csvRecord.get("state"))
                             .postalCode(csvRecord.get("postalCode"))
                             .vendor(vendor)
-                            .isAvailable(true)
-                            .averageRating(new BigDecimal("4.0"))
+                            .isAvailable(false)
+                            .approvalStatus(Service.ApprovalStatus.PENDING)
                             .totalReviews(0)
                             .build();
                     
@@ -212,7 +238,7 @@ public class CSVImportService {
                     result.addSuccess(csvRecord.get("serviceName"));
                     
                 } catch (Exception e) {
-                    result.addError("Row " + csvParser.getCurrentLineNumber() + ": " + e.getMessage());
+                    result.addError("Row " + (csvRecord.getRecordNumber() + 1) + ": " + e.getMessage());
                     logger.error("Error importing service from CSV row {}: {}", 
                             csvParser.getCurrentLineNumber(), e.getMessage());
                 }

@@ -32,20 +32,19 @@ public class PaymentController {
             Authentication authentication) {
         
         User user = getUserFromAuth(authentication);
-        
+        PaymentResponse response;
         try {
-            PaymentResponse response = paymentService.processPayment(request, user);
-            
-            if ("SUCCESS".equals(response.getStatus())) {
-                return ResponseEntity.ok(ApiResponse.success("Payment processed successfully", response));
-            } else {
-                return ResponseEntity.badRequest()
-                        .body(ApiResponse.error(response.getMessage()));
-            }
-        } catch (Exception e) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage()));
+            response = paymentService.processPayment(request, user);
+        } catch (org.springframework.dao.ConcurrencyFailureException e) {
+            throw new com.bookkaro.exception.ConflictException("Payment is already being processed. Please check your bookings.");
         }
+
+        // Cash on delivery is accepted but still PENDING
+        if ("FAILED".equals(response.getStatus())) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error(response.getMessage()));
+        }
+        return ResponseEntity.ok(ApiResponse.success("Payment processed successfully", response));
     }
 
     /**
@@ -72,14 +71,8 @@ public class PaymentController {
             Authentication authentication) {
         
         User user = getUserFromAuth(authentication);
-        
-        try {
-            PaymentResponse payment = paymentService.getPaymentByBookingId(bookingId, user);
-            return ResponseEntity.ok(ApiResponse.success("Payment details retrieved successfully", payment));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error(e.getMessage()));
-        }
+        PaymentResponse payment = paymentService.getPaymentByBookingId(bookingId, user);
+        return ResponseEntity.ok(ApiResponse.success("Payment details retrieved successfully", payment));
     }
 
     /**

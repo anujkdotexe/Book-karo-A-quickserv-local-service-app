@@ -4,6 +4,7 @@ import { adminAPI } from '../../services/adminAPI';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import './AdminDashboard.css';
+import { activateOnKey } from '../../utils/keyboard';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -56,7 +57,7 @@ const AdminDashboard = () => {
 
       {/* Key Performance Indicators */}
       <div className="stats-grid">
-        <div className="stat-card primary clickable" onClick={() => navigate('/admin/users')}>
+        <div className="stat-card primary clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/users')}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -74,7 +75,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card success clickable" onClick={() => navigate('/admin/vendors')}>
+        <div className="stat-card success clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/vendors')}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
@@ -91,7 +92,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card warning clickable" onClick={() => navigate('/admin/services')}>
+        <div className="stat-card warning clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/services')}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
@@ -107,7 +108,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card info clickable" onClick={() => navigate('/admin/bookings')}>
+        <div className="stat-card info clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/bookings')}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -125,7 +126,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card danger clickable" onClick={() => navigate('/admin/vendors', { state: { filter: 'PENDING' } })}>
+        <div className="stat-card danger clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/vendors', { state: { filter: 'PENDING' } })}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10"></circle>
@@ -141,7 +142,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card danger clickable" onClick={() => navigate('/admin/services', { state: { filter: 'PENDING' } })}>
+        <div className="stat-card danger clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/services', { state: { filter: 'PENDING' } })}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
@@ -191,7 +192,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card purple clickable" onClick={() => navigate('/admin/coupons')}>
+        <div className="stat-card purple clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/coupons')}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
@@ -207,7 +208,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card success clickable" onClick={() => navigate('/admin/payments')}>
+        <div className="stat-card success">
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
@@ -223,7 +224,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card danger clickable" onClick={() => navigate('/admin/payments')}>
+        <div className="stat-card danger">
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10"></circle>
@@ -240,7 +241,7 @@ const AdminDashboard = () => {
           </div>
         </div>
 
-        <div className="stat-card warning clickable" onClick={() => navigate('/admin/refunds')}>
+        <div className="stat-card warning clickable" role="button" tabIndex={0} onKeyDown={activateOnKey} onClick={() => navigate('/admin/refunds')}>
           <div className="stat-icon">
             <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <polyline points="1 4 1 10 7 10"></polyline>

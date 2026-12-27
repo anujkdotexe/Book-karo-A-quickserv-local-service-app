@@ -39,7 +39,19 @@ public class BookingDto {
     private BigDecimal totalAmount;
     private BigDecimal priceTotal;
     private String priceCurrency;
+    // Breakdown: priceTotal = servicePrice - discountAmount + serviceFee
+    private BigDecimal servicePrice;
+    private BigDecimal serviceFee;
+    private BigDecimal discountAmount;
+    // What a refund would return now; 0 when nothing is refundable
+    private Integer refundPercentage;
+    private BigDecimal refundableAmount;
     private String notes;
+    // Whether this booking already has a review
+    private boolean reviewed;
+    // The vendor's earnings without the platform fee; only sent to the vendor
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private BigDecimal vendorAmount;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

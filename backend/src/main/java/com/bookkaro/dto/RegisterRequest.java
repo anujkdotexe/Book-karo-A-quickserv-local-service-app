@@ -1,13 +1,17 @@
 package com.bookkaro.dto;
 
 import com.bookkaro.validation.NoHtml;
-import com.bookkaro.validation.NoSqlInjection;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public class RegisterRequest {
+    public static final String PASSWORD_REGEX =
+            "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,64}$";
+    public static final String PASSWORD_MESSAGE =
+            "Password must contain uppercase, lowercase, number, and special character";
+
     @NotBlank(message = "Email is required")
     @Email(message = "Invalid email format")
     @NoHtml(message = "Email contains invalid characters")
@@ -15,22 +19,17 @@ public class RegisterRequest {
 
     @NotBlank(message = "Password is required")
     @Size(min = 8, max = 64, message = "Password must be 8-64 characters")
-    @Pattern(
-        regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@#$%^&*()_+\\-=\\[\\]{}|;:,.<>?]).{8,}$",
-        message = "Password must contain uppercase, lowercase, number, and special character"
-    )
+    @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MESSAGE)
     private String password;
 
     @NotBlank(message = "First name is required")
     @Size(min = 2, max = 50, message = "First name must be 2-50 characters")
     @NoHtml(message = "First name contains invalid characters")
-    @NoSqlInjection(message = "First name contains invalid characters")
     private String firstName;
 
     @NotBlank(message = "Last name is required")
     @Size(min = 2, max = 50, message = "Last name must be 2-50 characters")
     @NoHtml(message = "Last name contains invalid characters")
-    @NoSqlInjection(message = "Last name contains invalid characters")
     private String lastName;
 
     @NotBlank(message = "Phone number is required")
@@ -39,17 +38,14 @@ public class RegisterRequest {
 
     @Size(max = 200, message = "Address cannot exceed 200 characters")
     @NoHtml(message = "Address contains invalid characters")
-    @NoSqlInjection(message = "Address contains invalid characters")
     private String address;
     
     @Size(max = 100, message = "City cannot exceed 100 characters")
     @NoHtml(message = "City contains invalid characters")
-    @NoSqlInjection(message = "City contains invalid characters")
     private String city;
     
     @Size(max = 100, message = "State cannot exceed 100 characters")
     @NoHtml(message = "State contains invalid characters")
-    @NoSqlInjection(message = "State contains invalid characters")
     private String state;
     
     @Pattern(regexp = "^\\d{6}$", message = "PIN code must be exactly 6 digits")

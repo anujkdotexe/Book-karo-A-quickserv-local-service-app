@@ -93,4 +93,8 @@ public interface VendorRepository extends JpaRepository<Vendor, Long> {
     // Average vendor rating - stub query (real calculation done via service/review aggregation)
     @Query("SELECT COALESCE(AVG(v.averageRating), 0.0) FROM Vendor v WHERE v.averageRating IS NOT NULL")
     Double findAverageRating();
+
+    Page<Vendor> findByApprovalStatus(Vendor.ApprovalStatus status, Pageable pageable);
+
+    java.util.List<Vendor> findByApprovalStatus(Vendor.ApprovalStatus status);
 }

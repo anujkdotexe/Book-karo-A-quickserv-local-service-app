@@ -1,5 +1,10 @@
 package com.bookkaro.controller;
 
+import com.bookkaro.exception.ResourceNotFoundException;
+import com.bookkaro.security.CustomUserDetails;
+import org.springframework.security.core.Authentication;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import com.bookkaro.dto.ApiResponse;
 import com.bookkaro.model.Announcement;
 import com.bookkaro.model.Banner;
@@ -57,14 +62,24 @@ public class PublicContentController {
     }
 
     /**
-     * Get active announcements for user role
+     * Announcements visible to the caller: ALL for everyone, plus those aimed at the caller's own roles.
+     * The role parameter can only narrow that set.
      * GET /api/v1/public/content/announcements?role=USERS
      */
     @GetMapping("/announcements")
     public ResponseEntity<ApiResponse<List<Announcement>>> getActiveAnnouncements(
-            @RequestParam(defaultValue = "ALL") String role) {
+            @RequestParam(defaultValue = "ALL") String role,
+            Authentication authentication) {
+        Set<String> allowed = new LinkedHashSet<>();
+        allowed.add("ALL");
+        if (authentication != null && authentication.getPrincipal() instanceof CustomUserDetails user) {
+            user.getRoles().forEach(r -> allowed.add(r.name() + "S"));
+        }
+        if (!"ALL".equalsIgnoreCase(role)) {
+            allowed.retainAll(List.of("ALL", role.toUpperCase()));
+        }
         List<Announcement> announcements = announcementRepository
-                .findActiveAnnouncementsForAudience(LocalDateTime.now(), role);
+                .findActiveAnnouncementsForAudience(LocalDateTime.now(), allowed);
         return ResponseEntity.ok(ApiResponse.success("Announcements retrieved successfully", announcements));
     }
 
@@ -77,11 +92,13 @@ public class PublicContentController {
             @RequestParam(required = false) String position) {
         List<Banner> banners;
         if (position != null && !position.isEmpty()) {
-            // repository now exposes findActiveBannersByTarget which uses the same
-            // logical parameter (position in API maps to target in entity)
-            banners = bannerRepository.findActiveBannersByTarget(LocalDateTime.now(), position);
+            banners = bannerRepository.findActiveBannersByPosition(LocalDateTime.now(), position);
         } else {
-            banners = bannerRepository.findByIsActiveTrueOrderByDisplayOrderAsc();
+            LocalDateTime now = LocalDateTime.now();
+            banners = bannerRepository.findByIsActiveTrueOrderByDisplayOrderAsc().stream()
+                    .filter(b -> (b.getStartsAt() == null || !b.getStartsAt().isAfter(now))
+                            && (b.getEndsAt() == null || !b.getEndsAt().isBefore(now)))
+                    .toList();
         }
         return ResponseEntity.ok(ApiResponse.success("Banners retrieved successfully", banners));
     }
@@ -94,7 +111,7 @@ public class PublicContentController {
     public ResponseEntity<ApiResponse<Void>> recordBannerClick(@PathVariable Long id) {
         // Verify banner exists
         bannerRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Banner not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Banner not found"));
         // Click tracking removed - column doesn't exist in database
         return ResponseEntity.ok(ApiResponse.success("Click recorded", null));
     }

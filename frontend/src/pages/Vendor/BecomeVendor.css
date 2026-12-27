@@ -1,0 +1,27 @@
+.become-vendor {
+  max-width: 700px;
+  padding-top: 20px;
+  padding-bottom: 40px;
+}
+
+.become-vendor .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+}
+
+.become-vendor input,
+.become-vendor select,
+.become-vendor textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font: inherit;
+}
+
+.become-vendor .field-error {
+  color: #dc2626;
+  font-size: 0.875rem;
+}

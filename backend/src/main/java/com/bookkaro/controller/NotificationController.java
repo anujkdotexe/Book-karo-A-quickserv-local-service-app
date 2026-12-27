@@ -26,7 +26,7 @@ public class NotificationController {
     private User getCurrentUser(Authentication authentication) {
         String email = authentication.getName();
         return userRepository.findByEmail(email)
-            .orElseThrow(() -> new RuntimeException("User not found"));
+            .orElseThrow(() -> new com.bookkaro.exception.ResourceNotFoundException("User not found"));
     }
 
     /**

@@ -332,3 +332,22 @@
     margin-top: var(--spacing-sm);
   }
 }
+
+.review-reply {
+  margin-top: 1rem;
+}
+
+.review-reply textarea {
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.5rem;
+  box-sizing: border-box;
+}
+
+.review-reply button {
+  margin-right: 0.5rem;
+}
+
+.reply-error {
+  color: #ef4444;
+}

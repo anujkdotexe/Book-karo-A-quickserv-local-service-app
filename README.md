@@ -147,23 +147,6 @@ npm start
 
 ---
 
-## Test Credentials
-
-### Unified Password
-**All test accounts use the same password**: `Password@123`
-Passwords are stored as bcrypt hashes in the database and hashed during CSV import.
-
-### Test Accounts
-
-| Role | Email | Password | Description |
-|------|-------|----------|-------------|
-| User | user@bookkaro.com | Password@123 | Regular customer account |
-| Admin | admin@bookkaro.com | Password@123 | Platform administrator |
-| Vendor | mumbai@bookkaro.com | Password@123 | Mumbai service provider |
-| Vendor | pune@bookkaro.com | Password@123 | Pune service provider |
-
----
-
 ## Project Status
 
 ### Current Version

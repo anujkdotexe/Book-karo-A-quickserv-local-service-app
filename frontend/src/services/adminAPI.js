@@ -76,10 +76,14 @@ export const adminAPI = {
    * @param {number} size - Page size
    * @returns {Promise} Paginated vendor list
    */
-  getAllVendors: async (page = 0, size = 20) => {
-    const response = await api.get('/admin/vendors', { params: { page, size } });
+  getAllVendors: async (page = 0, size = 20, status = null) => {
+    const response = await api.get('/admin/vendors', { params: { page, size, status: status || undefined } });
     return response.data.data;
   },
+
+  getVendorCounts: async () => (await api.get('/admin/vendors/counts')).data.data,
+
+  getBookingCounts: async () => (await api.get('/admin/bookings/counts')).data.data,
 
   /**
    * Get pending vendor approvals

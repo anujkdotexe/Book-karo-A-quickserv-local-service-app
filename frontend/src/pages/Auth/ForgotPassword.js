@@ -12,7 +12,7 @@ const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
-  const [resetToken, setResetToken] = useState('');
+  const [serverMessage, setServerMessage] = useState('');
   const [fieldError, setFieldError] = useState('');
 
   // Redirect if already logged in
@@ -45,8 +45,7 @@ const ForgotPassword = () => {
       
       if (response.data.success) {
         setEmailSent(true);
-        setResetToken(response.data.data); // Token returned since no email service
-        modal.success('Password reset token generated successfully');
+        setServerMessage(response.data.message);
       } else {
         modal.error(response.data.message || 'Failed to send reset email');
       }
@@ -65,39 +64,12 @@ const ForgotPassword = () => {
         <div className="auth-container">
           <div className="auth-card">
             <div className="auth-header">
-              <h1>Reset Token Generated</h1>
-              <p>Copy the token below to reset your password</p>
-            </div>
-
-            <div className="email-sent-info">
-              <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                <polyline points="22 4 12 14.01 9 11.01"></polyline>
-              </svg>
-              
-              <div style={{
-                background: '#f3f4f6',
-                padding: '16px',
-                borderRadius: '8px',
-                marginTop: '20px',
-                wordBreak: 'break-all',
-                fontFamily: 'monospace',
-                fontSize: '14px'
-              }}>
-                {resetToken}
-              </div>
-
-              <p style={{marginTop: '16px', fontSize: '14px', color: '#6b7280'}}>
-                Note: Since email service is not configured, copy this token and use it to reset your password.
-                Token expires in 24 hours.
-              </p>
+              <h1>Password Reset</h1>
+              <p>{serverMessage}</p>
             </div>
 
             <div className="auth-footer">
-              <Link to={`/reset-password?token=${resetToken}`} className="btn btn-primary btn-block">
-                Reset Password Now
-              </Link>
-              <Link to="/login" className="btn btn-outline btn-block" style={{marginTop: '10px'}}>
+              <Link to="/login" className="btn btn-primary btn-block">
                 Back to Login
               </Link>
             </div>
@@ -113,7 +85,7 @@ const ForgotPassword = () => {
         <div className="auth-card">
           <div className="auth-header">
             <h1>Forgot Password</h1>
-            <p>Enter your email address to receive a password reset token</p>
+            <p>Enter your email address to request a password reset</p>
           </div>
 
           <form onSubmit={handleSubmit} className="auth-form">
@@ -145,7 +117,7 @@ const ForgotPassword = () => {
               className="btn btn-primary btn-block"
               disabled={loading}
             >
-              {loading ? 'Sending...' : 'Send Reset Token'}
+              {loading ? 'Sending...' : 'Request Reset'}
             </button>
           </form>
 

@@ -1,135 +1,45 @@
 package com.bookkaro.service;
 
+import com.bookkaro.exception.TooManyRequestsException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
- * Simple in-memory rate limiter for registration attempts
- * Prevents spam registrations by tracking attempts per IP address
+ * In-memory fixed-window rate limiter. Counters are per instance and reset on restart.
  */
 @Service
 public class RateLimiterService {
 
-    private static class RateLimitInfo {
-        int attempts;
-        LocalDateTime firstAttempt;
+    private record Window(int attempts, long expiresAt) {}
 
-        RateLimitInfo() {
-            this.attempts = 1;
-            this.firstAttempt = LocalDateTime.now();
-        }
+    private final ConcurrentMap<String, Window> windows = new ConcurrentHashMap<>();
 
-        void incrementAttempt() {
-            this.attempts++;
-        }
+    /**
+     * Count one attempt for the key.
+     * @return true if this attempt is within the limit
+     */
+    public boolean tryAcquire(String key, int maxAttempts, Duration window) {
+        long now = System.currentTimeMillis();
+        Window updated = windows.compute(key, (k, current) ->
+                current == null || current.expiresAt() <= now
+                        ? new Window(1, now + window.toMillis())
+                        : new Window(Math.min(current.attempts() + 1, maxAttempts + 1), current.expiresAt()));
+        return updated.attempts() <= maxAttempts;
+    }
 
-        boolean isExpired(int windowMinutes) {
-            return LocalDateTime.now().isAfter(firstAttempt.plusMinutes(windowMinutes));
+    public void check(String key, int maxAttempts, Duration window) {
+        if (!tryAcquire(key, maxAttempts, window)) {
+            throw new TooManyRequestsException("Too many attempts. Please try again later.");
         }
     }
 
-    // Store registration attempts by IP address
-    private final ConcurrentMap<String, RateLimitInfo> registrationAttempts = new ConcurrentHashMap<>();
-    
-    // Configuration
-    private static final int MAX_REGISTRATION_ATTEMPTS = 5; // Max attempts
-    private static final int RATE_LIMIT_WINDOW_MINUTES = 60; // Per hour
-
-    /**
-     * Check if registration is allowed for given IP address
-     * @param ipAddress Client IP address
-     * @return true if allowed, false if rate limit exceeded
-     */
-    public boolean isRegistrationAllowed(String ipAddress) {
-        if (ipAddress == null || ipAddress.isEmpty()) {
-            return true; // Allow if IP cannot be determined
-        }
-
-        RateLimitInfo info = registrationAttempts.get(ipAddress);
-
-        // No previous attempts - allow
-        if (info == null) {
-            registrationAttempts.put(ipAddress, new RateLimitInfo());
-            return true;
-        }
-
-        // Check if window expired - reset counter
-        if (info.isExpired(RATE_LIMIT_WINDOW_MINUTES)) {
-            registrationAttempts.put(ipAddress, new RateLimitInfo());
-            return true;
-        }
-
-        // Check if limit exceeded
-        if (info.attempts >= MAX_REGISTRATION_ATTEMPTS) {
-            return false; // Rate limit exceeded
-        }
-
-        // Increment attempt and allow
-        info.incrementAttempt();
-        return true;
-    }
-
-    /**
-     * Get remaining attempts for IP address
-     */
-    public int getRemainingAttempts(String ipAddress) {
-        if (ipAddress == null || ipAddress.isEmpty()) {
-            return MAX_REGISTRATION_ATTEMPTS;
-        }
-
-        RateLimitInfo info = registrationAttempts.get(ipAddress);
-        if (info == null || info.isExpired(RATE_LIMIT_WINDOW_MINUTES)) {
-            return MAX_REGISTRATION_ATTEMPTS;
-        }
-
-        return Math.max(0, MAX_REGISTRATION_ATTEMPTS - info.attempts);
-    }
-
-    /**
-     * Cleanup expired entries periodically (call from scheduled task)
-     */
+    @Scheduled(fixedDelay = 600_000)
     public void cleanupExpiredEntries() {
-        registrationAttempts.entrySet().removeIf(entry -> 
-            entry.getValue().isExpired(RATE_LIMIT_WINDOW_MINUTES)
-        );
-    }
-
-    /**
-     * Generic rate limiting method for any operation
-     * @param key Unique key for the operation (e.g., "LOGIN_192.168.1.1")
-     * @param maxAttempts Maximum number of attempts allowed
-     * @param windowMinutes Time window in minutes
-     * @return true if allowed, false if rate limit exceeded
-     */
-    public boolean tryAcquire(String key, int maxAttempts, int windowMinutes) {
-        if (key == null || key.isEmpty()) {
-            return true;
-        }
-
-        RateLimitInfo info = registrationAttempts.get(key);
-
-        // No previous attempts - allow
-        if (info == null) {
-            registrationAttempts.put(key, new RateLimitInfo());
-            return true;
-        }
-
-        // Check if window expired - reset counter
-        if (info.isExpired(windowMinutes)) {
-            registrationAttempts.put(key, new RateLimitInfo());
-            return true;
-        }
-
-        // Check if limit exceeded
-        if (info.attempts >= maxAttempts) {
-            return false; // Rate limit exceeded
-        }
-
-        // Increment attempt and allow
-        info.incrementAttempt();
-        return true;
+        long now = System.currentTimeMillis();
+        windows.values().removeIf(window -> window.expiresAt() <= now);
     }
 }

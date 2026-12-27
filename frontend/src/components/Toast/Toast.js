@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import './Toast.css';
 
 const ToastContext = createContext();
@@ -14,8 +14,11 @@ export const useToast = () => {
 export const ToastProvider = ({ children }) => {
   const [toasts, setToasts] = useState([]);
 
+  const nextId = useRef(0);
+
   const showToast = useCallback((message, type = 'info') => {
-    const id = Date.now();
+    nextId.current += 1;
+    const id = nextId.current;
     const newToast = { id, message, type };
     
     setToasts(prev => [...prev, newToast]);
@@ -35,8 +38,13 @@ export const ToastProvider = ({ children }) => {
     setToasts(prev => prev.filter(toast => toast.id !== id));
   }, []);
 
+  const value = useMemo(
+    () => ({ showToast, success, error, info, warning }),
+    [showToast, success, error, info, warning]
+  );
+
   return (
-    <ToastContext.Provider value={{ showToast, success, error, info, warning }}>
+    <ToastContext.Provider value={value}>
       {children}
       <div className="toast-container">
         {toasts.map(toast => (

@@ -12,6 +12,7 @@ import com.bookkaro.model.Refund;
 import com.bookkaro.repository.BookingRepository;
 import com.bookkaro.repository.PaymentRepository;
 import com.bookkaro.repository.RefundRepository;
+import com.bookkaro.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -20,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -34,80 +34,65 @@ public class RefundService {
     private final RefundRepository refundRepository;
     private final BookingRepository bookingRepository;
     private final PaymentRepository paymentRepository;
+    private final UserRepository userRepository;
+    private final BookingService bookingService;
 
     /**
-     * Calculate refund amount based on payment time
-     * Uses payment completion time instead of request time for fairer refund calculation
-     * - >= 24 hours: 100% refund
-     * - >= 12 hours: 50% refund
-     * - < 12 hours: No refund
+     * Request a refund for a paid booking, cancelled or not. The share depends on the
+     * notice given: 24 hours or more 100%, 12 hours or more 50%, otherwise nothing.
+     * A rejected request can be made again.
      */
-    public BigDecimal calculateRefundAmount(Booking booking) {
-        LocalDateTime bookingDateTime = booking.getScheduledAt();
-        LocalDateTime cancellationTime = LocalDateTime.now();
-        
-        Duration timeUntilService = Duration.between(cancellationTime, bookingDateTime);
-        long hoursUntilService = timeUntilService.toHours();
-        
-        BigDecimal totalAmount = booking.getPriceTotal();
-        
-        // Calculate refund based on time between cancellation request and scheduled service
-        if (hoursUntilService >= 24) {
-            return totalAmount; // Full refund if >= 24 hours notice
-        } else if (hoursUntilService >= 12) {
-            return totalAmount.multiply(BigDecimal.valueOf(0.5)); // 50% refund if >= 12 hours notice
-        } else {
-            return BigDecimal.ZERO; // No refund if < 12 hours notice
-        }
-    }
-
     public RefundResponseDto requestRefund(String userEmail, RefundRequestDto request) {
         Booking booking = bookingRepository.findById(request.getBookingId())
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found"));
-        
+
         if (!booking.getUser().getEmail().equals(userEmail)) {
             throw new UnauthorizedException("You can only request refunds for your own bookings");
         }
-        
-        // Ensure booking has a successful payment before allowing refund
-        if (booking.getPaymentStatus() != Booking.PaymentStatus.PAID && 
-            booking.getPaymentStatus() != Booking.PaymentStatus.REFUNDED) {
-            throw new BadRequestException("Cannot request a refund for an unpaid booking");
-        }
-        
-        if (booking.getStatus() == Booking.BookingStatus.CANCELLED) {
-            throw new ConflictException("Booking is already cancelled");
-        }
-        
-        if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
+
+        if (booking.getStatus() == Booking.BookingStatus.COMPLETED
+                || booking.getStatus() == Booking.BookingStatus.NO_SHOW) {
             throw new BadRequestException("Cannot refund completed bookings");
         }
-        
+
+        if (booking.getPaymentStatus() == Booking.PaymentStatus.REFUNDED
+                || booking.getPaymentStatus() == Booking.PaymentStatus.PARTIAL) {
+            throw new ConflictException("This booking has already been refunded");
+        }
+
+        // Cash that was never collected has a PENDING payment, so there is nothing to return
         Payment payment = paymentRepository.findByBookingId(booking.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("No payment found for this booking to refund"));
-        
-        refundRepository.findByBookingId(booking.getId()).ifPresent(refund -> {
+                .filter(p -> "SUCCESS".equals(p.getPaymentStatus()))
+                .orElseThrow(() -> new BadRequestException("Cannot request a refund for an unpaid booking"));
+
+        Refund refund = refundRepository.findByBookingId(booking.getId()).orElse(null);
+        if (refund != null && refund.getStatus() != Refund.RefundStatus.REJECTED) {
             throw new ConflictException("Refund request already exists for this booking");
-        });
-        
-        BigDecimal refundAmount = calculateRefundAmount(booking);
-        
-        if (refundAmount.compareTo(BigDecimal.ZERO) == 0) {
+        }
+
+        BigDecimal refundAmount = BookingService.refundAmount(
+                booking.getPriceTotal(), BookingService.refundPercentage(booking));
+        if (refundAmount.signum() == 0) {
             throw new BadRequestException("No refund available. Cancellations must be made at least 12 hours before booking time.");
         }
-        
-        Refund refund = new Refund();
-        refund.setBooking(booking);
+
+        if (refund == null) {
+            refund = new Refund();
+            refund.setBooking(booking);
+        }
         refund.setPayment(payment);
         refund.setAmount(refundAmount);
         refund.setReason(request.getReason());
         refund.setStatus(Refund.RefundStatus.PENDING);
-        refund.setCreatedAt(LocalDateTime.now());
-        refund.setUpdatedAt(LocalDateTime.now());
-        
+        refund.setRequestedAt(LocalDateTime.now());
+        refund.setProcessedAt(null);
+
         Refund savedRefund = refundRepository.save(refund);
-        log.info("Refund request created for booking {} by user {}", booking.getId(), userEmail);
-        
+        bookingService.notifyCustomer(booking, "REFUND_STATUS", "Refund Requested", String.format(
+                "Your refund request of Rs. %s for booking %s is under review.",
+                refundAmount.toPlainString(), booking.getBookingReference()));
+        log.info("Refund request created for booking {}", booking.getId());
+
         return mapToDto(savedRefund);
     }
 
@@ -137,57 +122,47 @@ public class RefundService {
     public RefundResponseDto approveRefund(Long refundId, String adminEmail) {
         Refund refund = refundRepository.findById(refundId)
                 .orElseThrow(() -> new ResourceNotFoundException("Refund not found"));
-        
+
         if (refund.getStatus() != Refund.RefundStatus.PENDING) {
             throw new BadRequestException("Only pending refunds can be approved");
         }
-        
-        // Make refund approval atomic - update both refund and booking in single transaction
-        // Get the booking before processing
+
         Booking booking = refund.getBooking();
-        
-        try {
-            // Update refund status to PROCESSING
-            refund.setStatus(Refund.RefundStatus.PROCESSING);
-            refund.setUpdatedAt(LocalDateTime.now());
-            refundRepository.save(refund);
-            
-            // Simulate processing delay
-            Thread.sleep(1000);
-            
-            // Update both entities atomically within the transaction
-            refund.setStatus(Refund.RefundStatus.COMPLETED);
-            refund.setProcessedAt(LocalDateTime.now());
-            refund.setUpdatedAt(LocalDateTime.now());
-            
-            booking.setStatus(Booking.BookingStatus.CANCELLED);
-            
-            // CRITICAL FIX #169: Update payment status to REFUNDED
-            Payment payment = refund.getPayment();
-            if (payment != null) {
-                payment.setPaymentStatus("REFUNDED");
-                paymentRepository.save(payment);
-                
-                // Also update the booking payment status to reflect the refund
-                booking.setPaymentStatus(Booking.PaymentStatus.REFUNDED);
-            }
-            
-            // Save both - if either fails, transaction will rollback both
-            bookingRepository.save(booking);
-            Refund savedRefund = refundRepository.save(refund);
-            
-            log.info("Refund {} approved by admin {} - booking {} cancelled", refundId, adminEmail, booking.getId());
-            
-            return mapToDto(savedRefund);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            // Transaction will rollback automatically on exception
-            throw new RuntimeException("Refund processing interrupted - no changes made", e);
-        } catch (Exception e) {
-            // Any other exception will also rollback the transaction
-            log.error("Failed to approve refund {} - transaction rolled back", refundId, e);
-            throw new RuntimeException("Failed to process refund - please try again", e);
+        if (booking.getStatus() == Booking.BookingStatus.COMPLETED) {
+            throw new BadRequestException("The service was completed after this request. Reject it instead.");
         }
+
+        LocalDateTime now = LocalDateTime.now();
+        refund.setStatus(Refund.RefundStatus.COMPLETED);
+        refund.setProcessedAt(now);
+        refund.setProcessorTransactionId("RFD-" + java.util.UUID.randomUUID());
+
+        Payment payment = refund.getPayment();
+        boolean full = refund.getAmount().compareTo(payment.getAmount()) >= 0;
+        // A partly refunded payment stays SUCCESS; refundedAt and the refund row record the rest
+        if (full) {
+            payment.setPaymentStatus("REFUNDED");
+        }
+        payment.setRefundedAt(now);
+        paymentRepository.save(payment);
+        booking.setPaymentStatus(full ? Booking.PaymentStatus.REFUNDED : Booking.PaymentStatus.PARTIAL);
+        bookingRepository.save(booking);
+
+        if (booking.getStatus() != Booking.BookingStatus.CANCELLED
+                && booking.getStatus() != Booking.BookingStatus.NO_SHOW) {
+            Long adminId = userRepository.findByEmail(adminEmail)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found"))
+                    .getId();
+            bookingService.cancel(booking, adminId, BookingService.Actor.ADMIN, "Refund approved");
+        }
+
+        Refund savedRefund = refundRepository.save(refund);
+        bookingService.notifyCustomer(booking, "REFUND_STATUS", "Refund Processed", String.format(
+                "Rs. %s has been refunded for booking %s.",
+                refund.getAmount().toPlainString(), booking.getBookingReference()));
+        log.info("Refund {} approved for booking {}", refundId, booking.getId());
+
+        return mapToDto(savedRefund);
     }
 
     public RefundResponseDto rejectRefund(Long refundId, String adminEmail, String reason) {
@@ -203,10 +178,13 @@ public class RefundService {
         refund.setUpdatedAt(LocalDateTime.now());
         
         if (reason != null && !reason.isBlank()) {
-            refund.setReason(refund.getReason() + " [Admin: " + reason + "]");
+            String combined = refund.getReason() + " [Admin: " + reason + "]";
+            refund.setReason(combined.length() > 500 ? combined.substring(0, 500) : combined);
         }
         
         Refund savedRefund = refundRepository.save(refund);
+        bookingService.notifyCustomer(refund.getBooking(), "REFUND_STATUS", "Refund Rejected", String.format(
+                "Your refund request for booking %s was rejected.", refund.getBooking().getBookingReference()));
         log.info("Refund {} rejected by admin {}", refundId, adminEmail);
         
         return mapToDto(savedRefund);
@@ -218,7 +196,7 @@ public class RefundService {
         RefundResponseDto dto = new RefundResponseDto();
         dto.setId(refund.getId());
         dto.setBookingId(booking.getId());
-        dto.setAmount(refund.getAmount().doubleValue());
+        dto.setAmount(refund.getAmount());
         dto.setReason(refund.getReason());
         dto.setStatus(refund.getStatus().name());
         if (refund.getPayment() != null) {

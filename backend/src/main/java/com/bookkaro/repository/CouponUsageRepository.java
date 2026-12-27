@@ -20,4 +20,12 @@ public interface CouponUsageRepository extends JpaRepository<CouponUsage, Long> 
 
     @Query("SELECT COUNT(cu) FROM CouponUsage cu WHERE cu.coupon.code = :code AND cu.user.id = :userId")
     long countByCodeAndUserId(@Param("code") String code, @Param("userId") Long userId);
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @Query("DELETE FROM CouponUsage cu WHERE cu.booking.id = :bookingId")
+    void deleteByBookingId(@Param("bookingId") Long bookingId);
+
+    /** Rows of [couponId, usage count] */
+    @Query("SELECT cu.coupon.id, COUNT(cu) FROM CouponUsage cu GROUP BY cu.coupon.id")
+    java.util.List<Object[]> countGroupedByCoupon();
 }

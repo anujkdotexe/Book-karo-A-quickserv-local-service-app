@@ -31,6 +31,9 @@ public class Banner {
     @Builder.Default
     private String target = "_self"; // _self, _blank
 
+    @Column(name = "position", length = 20)
+    private String position; // where the banner is shown, e.g. HOME_TOP
+
     @Column(name = "display_order")
     @Builder.Default
     private Integer displayOrder = 0;
@@ -59,6 +62,17 @@ public class Banner {
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
+
+    // Names the admin UI reads; derived from the columns above
+    @com.fasterxml.jackson.annotation.JsonProperty("startDate")
+    public LocalDateTime getStartDate() {
+        return startsAt;
+    }
+
+    @com.fasterxml.jackson.annotation.JsonProperty("endDate")
+    public LocalDateTime getEndDate() {
+        return endsAt;
+    }
 
     @PrePersist
     protected void onCreate() {

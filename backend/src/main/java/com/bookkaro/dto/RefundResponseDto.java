@@ -9,7 +9,7 @@ import java.time.LocalDateTime;
 public class RefundResponseDto {
     private Long id;
     private Long bookingId;
-    private Double amount;
+    private java.math.BigDecimal amount;
     private String reason;
     private String status;
     private Long paymentId;

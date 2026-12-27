@@ -1,5 +1,7 @@
 package com.bookkaro.service;
 
+import com.bookkaro.util.TtlCache;
+import java.time.Duration;
 import com.bookkaro.dto.AnalyticsDto;
 import com.bookkaro.model.*;
 import com.bookkaro.repository.*;
@@ -27,11 +29,18 @@ public class AnalyticsService {
     private final UserRepository userRepository;
     private final VendorRepository vendorRepository;
     private final ReviewRepository reviewRepository;
+    private final com.bookkaro.repository.RefundRepository refundRepository;
+
+    private final TtlCache<AnalyticsDto> adminCache = new TtlCache<>(Duration.ofMinutes(2));
 
     /**
      * Get analytics for admin - platform-wide statistics
      */
     public AnalyticsDto getAdminAnalytics(int days) {
+        return adminCache.get(String.valueOf(days), () -> buildAdminAnalytics(days));
+    }
+
+    private AnalyticsDto buildAdminAnalytics(int days) {
         // Overall Booking Statistics
         Long totalBookings = bookingRepository.count();
         Long completedBookings = bookingRepository.countByStatus(Booking.BookingStatus.COMPLETED);
@@ -55,9 +64,13 @@ public class AnalyticsService {
         // Service Statistics
         Long totalServices = serviceRepository.count();
         Long activeServices = serviceRepository.countByIsAvailableTrue();
-        List<Review> allReviews = reviewRepository.findAll();
-        Double averageServiceRating = allReviews.isEmpty() ? 0.0 
-            : allReviews.stream().mapToInt(Review::getRating).average().orElse(0.0);
+        Double reviewAverage = reviewRepository.findAverageRating();
+        double averageServiceRating = reviewAverage != null ? reviewAverage : 0.0;
+        long reviewCount = reviewRepository.count();
+        
+        List<com.bookkaro.model.Service> allServices = serviceRepository.findAllForReports();
+        Map<Long, ServiceTotals> totals = completedTotalsByService();
+        Map<LocalDate, DayStats> daily = dailyStats(null, days);
         
         // User Statistics
         Long totalUsers = userRepository.countByRole(User.UserRole.USER);
@@ -77,16 +90,16 @@ public class AnalyticsService {
                 .totalServices(totalServices)
                 .activeServices(activeServices)
                 .averageServiceRating(Math.round(averageServiceRating * 10.0) / 10.0)
-                .totalReviews((long) allReviews.size())
+                .totalReviews(reviewCount)
                 .totalUsers(totalUsers)
                 .activeUsers(activeUsers)
                 .totalVendors(totalVendors)
                 .verifiedVendors(verifiedVendors)
-                .revenueOverTime(getRevenueOverTime(days))
-                .bookingsOverTime(getBookingsOverTime(days))
-                .topServices(getTopServices(10))
-                .topVendors(getTopVendors(10))
-                .categoryStats(getCategoryStats())
+                .revenueOverTime(revenueOverTime(daily, days))
+                .bookingsOverTime(bookingsOverTime(daily, days))
+                .topServices(topServices(allServices, totals, 10))
+                .topVendors(topVendors(allServices, totals, 10))
+                .categoryStats(categoryStats(allServices, totals))
                 .recentActivities(getRecentActivities(20))
                 .build();
     }
@@ -96,7 +109,8 @@ public class AnalyticsService {
      */
     public AnalyticsDto getVendorAnalytics(Long vendorId, int days) {
         // Get vendor's services
-        List<com.bookkaro.model.Service> vendorServices = serviceRepository.findByVendorId(vendorId);
+        // Includes deleted services, so their past earnings stay in the figures
+        List<com.bookkaro.model.Service> vendorServices = serviceRepository.findAllByVendorId(vendorId);
         List<Long> serviceIds = vendorServices.stream()
                 .map(com.bookkaro.model.Service::getId)
                 .collect(Collectors.toList());
@@ -112,7 +126,11 @@ public class AnalyticsService {
         Long pendingBookings = bookingRepository.countByServiceIdInAndStatus(serviceIds, Booking.BookingStatus.PENDING);
         
         // Revenue Calculations
-        BigDecimal totalRevenue = calculateVendorRevenue(serviceIds);
+        Map<Long, ServiceTotals> totals = completedTotalsByService();
+        BigDecimal totalRevenue = serviceIds.stream()
+                .map(id -> totals.getOrDefault(id, ServiceTotals.NONE).revenue())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        Map<LocalDate, DayStats> daily = dailyStats(serviceIds, days);
         BigDecimal averageOrderValue = totalBookings > 0 
             ? totalRevenue.divide(BigDecimal.valueOf(totalBookings), 2, RoundingMode.HALF_UP)
             : BigDecimal.ZERO;
@@ -126,7 +144,7 @@ public class AnalyticsService {
             : 0.0;
         
         // Service Statistics
-        Long totalServices = (long) vendorServices.size();
+        Long totalServices = vendorServices.stream().filter(s -> s.getDeletedAt() == null).count();
         Long activeServices = vendorServices.stream().filter(com.bookkaro.model.Service::getIsAvailable).count();
         
         // Average rating for vendor's services
@@ -147,292 +165,184 @@ public class AnalyticsService {
                 .activeServices(activeServices)
                 .averageServiceRating(Math.round(averageServiceRating * 10.0) / 10.0)
                 .totalReviews((long) vendorReviews.size())
-                .revenueOverTime(getVendorRevenueOverTime(serviceIds, days))
-                .bookingsOverTime(getVendorBookingsOverTime(serviceIds, days))
-                .topServices(getVendorTopServices(serviceIds, 5))
-                .categoryStats(getVendorCategoryStats(vendorServices))
+                .revenueOverTime(revenueOverTime(daily, days))
+                .bookingsOverTime(bookingsOverTime(daily, days))
+                .topServices(topServices(vendorServices, totals, 5))
+                .categoryStats(categoryStats(vendorServices, totals))
                 .recentActivities(getVendorRecentActivities(serviceIds, 10))
                 .build();
     }
 
     private BigDecimal calculateTotalRevenue() {
-        List<Booking> completedBookings = bookingRepository.findByStatus(Booking.BookingStatus.COMPLETED);
-        return completedBookings.stream()
-                .map(Booking::getPriceTotal)
+        BigDecimal total = bookingRepository.sumTotalAmountByStatus(Booking.BookingStatus.COMPLETED);
+        BigDecimal refunded = refundRepository.findRefundsOnCompletedBookings().stream()
+                .map(row -> (BigDecimal) row[1])
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return (total != null ? total : BigDecimal.ZERO).subtract(refunded);
     }
 
-    private BigDecimal calculateVendorRevenue(List<Long> serviceIds) {
-        List<Booking> completedBookings = bookingRepository.findByServiceIdInAndStatus(serviceIds, Booking.BookingStatus.COMPLETED);
-        return completedBookings.stream()
-                .map(Booking::getPriceTotal)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    private record ServiceTotals(long bookings, BigDecimal revenue) {
+        static final ServiceTotals NONE = new ServiceTotals(0, BigDecimal.ZERO);
+
+        ServiceTotals plus(ServiceTotals other) {
+            return new ServiceTotals(bookings + other.bookings, revenue.add(other.revenue));
+        }
     }
 
-    private List<AnalyticsDto.RevenueDataPoint> getRevenueOverTime(int days) {
+    private record DayStats(long completed, long cancelled, long pending, BigDecimal revenue) {
+        static final DayStats EMPTY = new DayStats(0, 0, 0, BigDecimal.ZERO);
+
+        DayStats plus(DayStats other) {
+            return new DayStats(completed + other.completed, cancelled + other.cancelled,
+                    pending + other.pending, revenue.add(other.revenue));
+        }
+    }
+
+    /** Completed booking count and revenue for every service, in one query */
+    private Map<Long, ServiceTotals> completedTotalsByService() {
+        Map<Long, ServiceTotals> totals = new HashMap<>();
+        for (Object[] row : bookingRepository.sumByService(Booking.BookingStatus.COMPLETED)) {
+            totals.put((Long) row[0], new ServiceTotals((Long) row[1],
+                    row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO));
+        }
+        return totals;
+    }
+
+    /** Bookings of the last N days grouped by creation date, in one query. Null serviceIds means all. */
+    private Map<LocalDate, DayStats> dailyStats(List<Long> serviceIds, int days) {
+        LocalDateTime start = LocalDate.now().minusDays(days - 1L).atStartOfDay();
+        LocalDateTime end = LocalDate.now().plusDays(1).atStartOfDay();
+        List<Object[]> rows = serviceIds == null
+                ? bookingRepository.findCreatedStatusAndPrice(start, end)
+                : bookingRepository.findCreatedStatusAndPriceForServices(serviceIds, start, end);
+
+        Map<LocalDate, DayStats> result = new HashMap<>();
+        for (Object[] row : rows) {
+            Booking.BookingStatus status = (Booking.BookingStatus) row[1];
+            boolean completed = status == Booking.BookingStatus.COMPLETED;
+            DayStats one = new DayStats(
+                    completed ? 1 : 0,
+                    status == Booking.BookingStatus.CANCELLED ? 1 : 0,
+                    status == Booking.BookingStatus.PENDING ? 1 : 0,
+                    completed && row[2] != null ? (BigDecimal) row[2] : BigDecimal.ZERO);
+            result.merge(((LocalDateTime) row[0]).toLocalDate(), one, DayStats::plus);
+        }
+        if (serviceIds == null) {
+            for (Object[] row : refundRepository.findRefundsOnCompletedBookings()) {
+                LocalDate date = ((LocalDateTime) row[0]).toLocalDate();
+                if (result.containsKey(date)) {
+                    result.merge(date, new DayStats(0, 0, 0, ((BigDecimal) row[1]).negate()), DayStats::plus);
+                }
+            }
+        }
+        return result;
+    }
+
+    private List<AnalyticsDto.RevenueDataPoint> revenueOverTime(Map<LocalDate, DayStats> daily, int days) {
         List<AnalyticsDto.RevenueDataPoint> dataPoints = new ArrayList<>();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd");
-        
         for (int i = days - 1; i >= 0; i--) {
             LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            List<Booking> dayBookings = bookingRepository.findByStatusAndCreatedAtBetween(
-                    Booking.BookingStatus.COMPLETED, startOfDay, endOfDay);
-            
-            BigDecimal dayRevenue = dayBookings.stream()
-                    .map(Booking::getPriceTotal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
+            DayStats day = daily.getOrDefault(date, DayStats.EMPTY);
             dataPoints.add(AnalyticsDto.RevenueDataPoint.builder()
                     .date(date.format(formatter))
-                    .revenue(dayRevenue)
-                    .bookingCount((long) dayBookings.size())
+                    .revenue(day.revenue())
+                    .bookingCount(day.completed())
                     .build());
         }
-        
         return dataPoints;
     }
 
-    private List<AnalyticsDto.RevenueDataPoint> getVendorRevenueOverTime(List<Long> serviceIds, int days) {
-        List<AnalyticsDto.RevenueDataPoint> dataPoints = new ArrayList<>();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd");
-        
-        for (int i = days - 1; i >= 0; i--) {
-            LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            List<Booking> dayBookings = bookingRepository.findByServiceIdInAndStatusAndCreatedAtBetween(
-                    serviceIds, Booking.BookingStatus.COMPLETED, startOfDay, endOfDay);
-            
-            BigDecimal dayRevenue = dayBookings.stream()
-                    .map(Booking::getPriceTotal)
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
-            dataPoints.add(AnalyticsDto.RevenueDataPoint.builder()
-                    .date(date.format(formatter))
-                    .revenue(dayRevenue)
-                    .bookingCount((long) dayBookings.size())
-                    .build());
-        }
-        
-        return dataPoints;
-    }
-
-    private List<AnalyticsDto.BookingDataPoint> getBookingsOverTime(int days) {
+    private List<AnalyticsDto.BookingDataPoint> bookingsOverTime(Map<LocalDate, DayStats> daily, int days) {
         List<AnalyticsDto.BookingDataPoint> dataPoints = new ArrayList<>();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd");
-        
         for (int i = days - 1; i >= 0; i--) {
             LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            Long completed = bookingRepository.countByStatusAndCreatedAtBetween(
-                    Booking.BookingStatus.COMPLETED, startOfDay, endOfDay);
-            Long cancelled = bookingRepository.countByStatusAndCreatedAtBetween(
-                    Booking.BookingStatus.CANCELLED, startOfDay, endOfDay);
-            Long pending = bookingRepository.countByStatusAndCreatedAtBetween(
-                    Booking.BookingStatus.PENDING, startOfDay, endOfDay);
-            
+            DayStats day = daily.getOrDefault(date, DayStats.EMPTY);
             dataPoints.add(AnalyticsDto.BookingDataPoint.builder()
                     .date(date.format(formatter))
-                    .completed(completed)
-                    .cancelled(cancelled)
-                    .pending(pending)
+                    .completed(day.completed())
+                    .cancelled(day.cancelled())
+                    .pending(day.pending())
                     .build());
         }
-        
         return dataPoints;
     }
 
-    private List<AnalyticsDto.BookingDataPoint> getVendorBookingsOverTime(List<Long> serviceIds, int days) {
-        List<AnalyticsDto.BookingDataPoint> dataPoints = new ArrayList<>();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("MMM dd");
-        
-        for (int i = days - 1; i >= 0; i--) {
-            LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            Long completed = bookingRepository.countByServiceIdInAndStatusAndCreatedAtBetween(
-                    serviceIds, Booking.BookingStatus.COMPLETED, startOfDay, endOfDay);
-            Long cancelled = bookingRepository.countByServiceIdInAndStatusAndCreatedAtBetween(
-                    serviceIds, Booking.BookingStatus.CANCELLED, startOfDay, endOfDay);
-            Long pending = bookingRepository.countByServiceIdInAndStatusAndCreatedAtBetween(
-                    serviceIds, Booking.BookingStatus.PENDING, startOfDay, endOfDay);
-            
-            dataPoints.add(AnalyticsDto.BookingDataPoint.builder()
-                    .date(date.format(formatter))
-                    .completed(completed)
-                    .cancelled(cancelled)
-                    .pending(pending)
-                    .build());
-        }
-        
-        return dataPoints;
-    }
-
-    private List<AnalyticsDto.TopService> getTopServices(int limit) {
-        List<com.bookkaro.model.Service> allServices = serviceRepository.findAll();
-        
-        return allServices.stream()
+    private List<AnalyticsDto.TopService> topServices(List<com.bookkaro.model.Service> services,
+                                                      Map<Long, ServiceTotals> totals, int limit) {
+        return services.stream()
+                .filter(service -> totals.containsKey(service.getId()))
                 .map(service -> {
-                    Long bookingCount = bookingRepository.countByServiceIdAndStatus(
-                            service.getId(), Booking.BookingStatus.COMPLETED);
-                    BigDecimal revenue = bookingRepository.findByServiceIdAndStatus(
-                                    service.getId(), Booking.BookingStatus.COMPLETED).stream()
-                            .map(Booking::getPriceTotal)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
-                    
+                    ServiceTotals total = totals.get(service.getId());
                     BigDecimal avgRating = service.getAverageRating();
-                    Double avgRatingDouble = (avgRating != null) ? avgRating.doubleValue() : 0.0;
-                    
                     return AnalyticsDto.TopService.builder()
                             .serviceId(service.getId())
                             .serviceName(service.getServiceName())
-                            .bookingCount(bookingCount)
-                            .revenue(revenue)
-                            .averageRating(avgRatingDouble)
+                            .bookingCount(total.bookings())
+                            .revenue(total.revenue())
+                            .averageRating(avgRating != null ? avgRating.doubleValue() : 0.0)
                             .build();
                 })
-                .filter(topService -> topService.getBookingCount() > 0)
                 .sorted(Comparator.comparing(AnalyticsDto.TopService::getRevenue).reversed())
                 .limit(limit)
                 .collect(Collectors.toList());
     }
 
-    private List<AnalyticsDto.TopService> getVendorTopServices(List<Long> serviceIds, int limit) {
-        List<com.bookkaro.model.Service> vendorServices = serviceRepository.findAllById(serviceIds);
-        
-        return vendorServices.stream()
-                .map(service -> {
-                    Long bookingCount = bookingRepository.countByServiceIdAndStatus(
-                            service.getId(), Booking.BookingStatus.COMPLETED);
-                    BigDecimal revenue = bookingRepository.findByServiceIdAndStatus(
-                                    service.getId(), Booking.BookingStatus.COMPLETED).stream()
-                            .map(Booking::getPriceTotal)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
-                    
-                    BigDecimal avgRating = service.getAverageRating();
-                    Double avgRatingDouble = (avgRating != null) ? avgRating.doubleValue() : 0.0;
-                    
-                    return AnalyticsDto.TopService.builder()
-                            .serviceId(service.getId())
-                            .serviceName(service.getServiceName())
-                            .bookingCount(bookingCount)
-                            .revenue(revenue)
-                            .averageRating(avgRatingDouble)
-                            .build();
-                })
-                .filter(topService -> topService.getBookingCount() > 0)
-                .sorted(Comparator.comparing(AnalyticsDto.TopService::getRevenue).reversed())
-                .limit(limit)
-                .collect(Collectors.toList());
-    }
+    private List<AnalyticsDto.TopVendor> topVendors(List<com.bookkaro.model.Service> services,
+                                                    Map<Long, ServiceTotals> totals, int limit) {
+        Map<Long, ServiceTotals> byVendor = new HashMap<>();
+        Map<Long, Vendor> vendors = new HashMap<>();
+        for (com.bookkaro.model.Service service : services) {
+            ServiceTotals total = totals.get(service.getId());
+            if (total != null && service.getVendor() != null) {
+                vendors.put(service.getVendor().getId(), service.getVendor());
+                byVendor.merge(service.getVendor().getId(), total, ServiceTotals::plus);
+            }
+        }
 
-    private List<AnalyticsDto.TopVendor> getTopVendors(int limit) {
-        List<Vendor> allVendors = vendorRepository.findAll();
-        
-        return allVendors.stream()
-                .map(vendor -> {
-                    List<com.bookkaro.model.Service> vendorServices = serviceRepository.findByVendorId(vendor.getId());
-                    List<Long> serviceIds = vendorServices.stream()
-                            .map(com.bookkaro.model.Service::getId)
-                            .collect(Collectors.toList());
-                    
-                    if (serviceIds.isEmpty()) {
-                        return null;
-                    }
-                    
-                    Long bookingCount = bookingRepository.countByServiceIdInAndStatus(
-                            serviceIds, Booking.BookingStatus.COMPLETED);
-                    BigDecimal revenue = calculateVendorRevenue(serviceIds);
-                    
+        return byVendor.entrySet().stream()
+                .map(entry -> {
+                    Vendor vendor = vendors.get(entry.getKey());
                     BigDecimal avgRating = vendor.getAverageRating();
-                    Double avgRatingDouble = (avgRating != null) ? avgRating.doubleValue() : 0.0;
-                    
                     return AnalyticsDto.TopVendor.builder()
                             .vendorId(vendor.getId())
                             .businessName(vendor.getBusinessName())
                             .city(vendor.getCity())
                             .state(vendor.getState())
-                            .bookingCount(bookingCount)
-                            .revenue(revenue)
-                            .averageRating(avgRatingDouble)
+                            .bookingCount(entry.getValue().bookings())
+                            .revenue(entry.getValue().revenue())
+                            .averageRating(avgRating != null ? avgRating.doubleValue() : 0.0)
                             .build();
                 })
-                .filter(Objects::nonNull)
-                .filter(topVendor -> topVendor.getBookingCount() > 0)
                 .sorted(Comparator.comparing(AnalyticsDto.TopVendor::getRevenue).reversed())
                 .limit(limit)
                 .collect(Collectors.toList());
     }
 
-    private List<AnalyticsDto.CategoryStats> getCategoryStats() {
-        List<com.bookkaro.model.Service> allServices = serviceRepository.findAll();
+    private List<AnalyticsDto.CategoryStats> categoryStats(List<com.bookkaro.model.Service> allServices,
+                                                           Map<Long, ServiceTotals> totals) {
         Map<String, List<com.bookkaro.model.Service>> servicesByCategory = allServices.stream()
                 .collect(Collectors.groupingBy(s -> s.getCategory() != null ? s.getCategory().getName() : "Uncategorized"));
-        
-        return servicesByCategory.entrySet().stream()
-                .map(entry -> {
-                    String category = entry.getKey();
-                    List<com.bookkaro.model.Service> services = entry.getValue();
-                    List<Long> serviceIds = services.stream()
-                            .map(com.bookkaro.model.Service::getId)
-                            .collect(Collectors.toList());
-                    
-                    Long bookingCount = bookingRepository.countByServiceIdInAndStatus(
-                            serviceIds, Booking.BookingStatus.COMPLETED);
-                    BigDecimal revenue = calculateVendorRevenue(serviceIds);
-                    Double avgRating = services.stream()
-                            .map(com.bookkaro.model.Service::getAverageRating)
-                            .filter(rating -> rating != null && rating.compareTo(BigDecimal.ZERO) > 0)
-                            .mapToDouble(BigDecimal::doubleValue)
-                            .average()
-                            .orElse(0.0);
-                    
-                    return AnalyticsDto.CategoryStats.builder()
-                            .category(category)
-                            .serviceCount((long) services.size())
-                            .bookingCount(bookingCount)
-                            .revenue(revenue)
-                            .averageRating(Math.round(avgRating * 10.0) / 10.0)
-                            .build();
-                })
-                .sorted(Comparator.comparing(AnalyticsDto.CategoryStats::getRevenue).reversed())
-                .collect(Collectors.toList());
-    }
 
-    private List<AnalyticsDto.CategoryStats> getVendorCategoryStats(List<com.bookkaro.model.Service> vendorServices) {
-        Map<String, List<com.bookkaro.model.Service>> servicesByCategory = vendorServices.stream()
-                .collect(Collectors.groupingBy(s -> s.getCategory() != null ? s.getCategory().getName() : "Uncategorized"));
-        
         return servicesByCategory.entrySet().stream()
                 .map(entry -> {
-                    String category = entry.getKey();
                     List<com.bookkaro.model.Service> services = entry.getValue();
-                    List<Long> serviceIds = services.stream()
-                            .map(com.bookkaro.model.Service::getId)
-                            .collect(Collectors.toList());
-                    
-                    Long bookingCount = bookingRepository.countByServiceIdInAndStatus(
-                            serviceIds, Booking.BookingStatus.COMPLETED);
-                    BigDecimal revenue = calculateVendorRevenue(serviceIds);
-                    Double avgRating = services.stream()
+                    ServiceTotals total = services.stream()
+                            .map(s -> totals.getOrDefault(s.getId(), ServiceTotals.NONE))
+                            .reduce(ServiceTotals.NONE, ServiceTotals::plus);
+                    double avgRating = services.stream()
                             .map(com.bookkaro.model.Service::getAverageRating)
                             .filter(rating -> rating != null && rating.compareTo(BigDecimal.ZERO) > 0)
                             .mapToDouble(BigDecimal::doubleValue)
                             .average()
                             .orElse(0.0);
-                    
+
                     return AnalyticsDto.CategoryStats.builder()
-                            .category(category)
+                            .category(entry.getKey())
                             .serviceCount((long) services.size())
-                            .bookingCount(bookingCount)
-                            .revenue(revenue)
+                            .bookingCount(total.bookings())
+                            .revenue(total.revenue())
                             .averageRating(Math.round(avgRating * 10.0) / 10.0)
                             .build();
                 })

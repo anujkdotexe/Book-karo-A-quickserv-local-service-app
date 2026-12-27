@@ -20,6 +20,43 @@ import java.util.List;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ErrorResponse> handleTooManyRequests(TooManyRequestsException ex, WebRequest request) {
+        return error(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
+            org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class})
+    public ResponseEntity<ErrorResponse> handleUnreadableRequest(Exception ex, WebRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "Invalid request", request);
+    }
+
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleMethodNotSupported(Exception ex, WebRequest request) {
+        return error(HttpStatus.METHOD_NOT_ALLOWED, "Method not allowed", request);
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleUploadTooLarge(Exception ex, WebRequest request) {
+        return error(HttpStatus.PAYLOAD_TOO_LARGE, "File is too large", request);
+    }
+
+    /** The client went away or a notification stream timed out: there is nobody to answer. */
+    @ExceptionHandler({
+            org.springframework.web.context.request.async.AsyncRequestTimeoutException.class,
+            org.springframework.web.context.request.async.AsyncRequestNotUsableException.class})
+    public void handleClosedStream() {
+    }
+
+    private ResponseEntity<ErrorResponse> error(HttpStatus status, String message, WebRequest request) {
+        return new ResponseEntity<>(new ErrorResponse(false, message, null, LocalDateTime.now(),
+                request.getDescription(false).replace("uri=", "")), status);
+    }
+
     /**
      * Handle ResourceNotFoundException
      */
@@ -243,9 +280,7 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGlobalException(
             Exception ex, WebRequest request) {
 
-        // Log the full exception for debugging
-        System.err.println("Unhandled exception: " + ex.getClass().getName() + " - " + ex.getMessage());
-        ex.printStackTrace();
+        log.error("Unhandled exception", ex);
 
         ErrorResponse errorResponse = new ErrorResponse(
                 false,

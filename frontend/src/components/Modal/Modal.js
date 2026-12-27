@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback } from 'react';
+import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import './Modal.css';
 
 const ModalContext = createContext();
@@ -14,15 +14,23 @@ export const useModal = () => {
 export const ModalProvider = ({ children }) => {
   const [modal, setModal] = useState(null);
 
+  const nextId = useRef(0);
+
   const showModal = useCallback((config) => {
+    nextId.current += 1;
     setModal({
-      id: Date.now(),
       ...config,
+      id: nextId.current,
     });
   }, []);
 
   const hideModal = useCallback(() => {
     setModal(null);
+  }, []);
+
+  // A dialog may only close itself, never one opened by its own buttons
+  const closeDialog = useCallback((id) => {
+    setModal((current) => (current?.id === id ? null : current));
   }, []);
 
   const success = useCallback((message, options = {}) => {
@@ -31,6 +39,7 @@ export const ModalProvider = ({ children }) => {
       title: options.title || 'Success',
       message: message || 'Operation completed successfully',
       onConfirm: options.onConfirm,
+      onDismiss: options.onDismiss,
       confirmText: options.confirmText || 'OK',
       showCancel: false,
       autoDismiss: options.autoDismiss !== false ? 3000 : false, // Auto-dismiss after 3s by default
@@ -43,6 +52,7 @@ export const ModalProvider = ({ children }) => {
       title: options.title || 'Error',
       message: message || 'An error occurred. Please try again.',
       onConfirm: options.onConfirm,
+      onDismiss: options.onDismiss,
       confirmText: options.confirmText || 'OK',
       showCancel: false,
       autoDismiss: false, // Errors don't auto-dismiss
@@ -55,6 +65,7 @@ export const ModalProvider = ({ children }) => {
       title: options.title || 'Information',
       message: message || 'Information',
       onConfirm: options.onConfirm,
+      onDismiss: options.onDismiss,
       confirmText: options.confirmText || 'OK',
       showCancel: false,
       autoDismiss: options.autoDismiss !== false ? 4000 : false, // Auto-dismiss after 4s
@@ -67,6 +78,7 @@ export const ModalProvider = ({ children }) => {
       title: options.title || 'Warning',
       message: message || 'Please review this warning',
       onConfirm: options.onConfirm,
+      onDismiss: options.onDismiss,
       confirmText: options.confirmText || 'OK',
       showCancel: false,
     });
@@ -81,6 +93,7 @@ export const ModalProvider = ({ children }) => {
       onCancel: options.onCancel,
       confirmText: options.confirmText || 'Confirm',
       cancelText: options.cancelText || 'Cancel',
+      alternateText: options.alternateText,
       showCancel: true,
     });
   }, [showModal]);
@@ -116,28 +129,37 @@ export const ModalProvider = ({ children }) => {
     });
   }, [showModal]);
 
+  const value = useMemo(
+    () => ({ showModal, hideModal, success, error, info, warning, confirm, prompt, loading }),
+    [showModal, hideModal, success, error, info, warning, confirm, prompt, loading]
+  );
+
   return (
-    <ModalContext.Provider value={{ showModal, hideModal, success, error, info, warning, confirm, prompt, loading }}>
+    <ModalContext.Provider value={value}>
       {children}
       {modal && (
         <ModalDialog
           {...modal}
-          onClose={hideModal}
+          key={modal.id}
+          onClose={closeDialog}
         />
       )}
     </ModalContext.Provider>
   );
 };
 
-  const ModalDialog = ({
+const ModalDialog = ({
+  id,
   type = 'info',
   title,
   message,
   onConfirm,
   onCancel,
+  onDismiss,
   onRefresh,
   confirmText = 'OK',
   cancelText = 'Cancel',
+  alternateText,
   showCancel = false,
   autoDismiss,
   onClose,
@@ -162,16 +184,54 @@ export const ModalProvider = ({ children }) => {
     }
   }, [type]);
 
+  const containerRef = React.useRef(null);
+
+  const close = () => onClose(id);
+
+  // Closing without choosing a button (backdrop, Escape, timeout) runs no action
+  const dismiss = () => {
+    close();
+    if (onDismiss) onDismiss();
+  };
+  const dismissRef = React.useRef(dismiss);
+  dismissRef.current = dismiss;
+
   // Auto-dismiss effect
   React.useEffect(() => {
     if (autoDismiss && typeof autoDismiss === 'number') {
-      const timer = setTimeout(() => {
-        onClose();
-      }, autoDismiss);
-      
+      const timer = setTimeout(() => dismissRef.current(), autoDismiss);
       return () => clearTimeout(timer);
     }
-  }, [autoDismiss, onClose]);
+  }, [autoDismiss]);
+
+  // Keep keyboard focus inside the dialog and restore it afterwards
+  React.useEffect(() => {
+    const previouslyFocused = document.activeElement;
+    const handleKey = (e) => {
+      if (e.key === 'Escape') {
+        dismissRef.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !containerRef.current) return;
+      const items = containerRef.current.querySelectorAll('button:not([disabled]), textarea');
+      if (items.length === 0) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      const outside = !containerRef.current.contains(document.activeElement);
+      if (e.shiftKey && (outside || document.activeElement === first)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (outside || document.activeElement === last)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('keydown', handleKey);
+      if (previouslyFocused?.focus) previouslyFocused.focus();
+    };
+  }, []);
 
   const validateInput = () => {
     if (type !== 'prompt') return true;
@@ -220,14 +280,14 @@ export const ModalProvider = ({ children }) => {
         onConfirm();
       }
     }
-    onClose();
+    close();
   };
 
   const handleCancel = () => {
     if (onCancel) {
       onCancel();
     }
-    onClose();
+    close();
   };
 
   const handleRefresh = () => {
@@ -245,7 +305,7 @@ export const ModalProvider = ({ children }) => {
 
   const handleBackdropClick = (e) => {
     if (e.target.classList.contains('modal-backdrop')) {
-      handleCancel();
+      dismiss();
     }
   };
 
@@ -309,7 +369,14 @@ export const ModalProvider = ({ children }) => {
 
   return (
     <div className="modal-backdrop" onClick={handleBackdropClick}>
-      <div className="modal-container" onClick={(e) => e.stopPropagation()}>
+      <div
+        ref={containerRef}
+        className="modal-container"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>
 
@@ -384,6 +451,11 @@ export const ModalProvider = ({ children }) => {
         </div>
         
         <div className="modal-footer">
+          {alternateText && (
+            <button className="modal-btn modal-btn-secondary" onClick={dismiss}>
+              {alternateText}
+            </button>
+          )}
           {showCancel && (
             <button
               className="modal-btn modal-btn-secondary"

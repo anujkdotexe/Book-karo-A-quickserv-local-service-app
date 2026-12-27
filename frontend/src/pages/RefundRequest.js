@@ -15,8 +15,6 @@ const RefundRequest = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [refundAmount, setRefundAmount] = useState(0);
-  const [refundPercentage, setRefundPercentage] = useState(0);
 
   useEffect(() => {
     fetchBookingDetails();
@@ -27,32 +25,20 @@ const RefundRequest = () => {
     try {
       setLoading(true);
       const response = await bookingAPI.getBookingById(bookingId);
-      const bookingData = response.data.data;
-      setBooking(bookingData);
-      
-      // Calculate refund amount based on time until booking
-      const bookingDateTime = new Date(`${bookingData.bookingDate}T${bookingData.bookingTime}`);
-      const now = new Date();
-      const hoursUntilBooking = (bookingDateTime - now) / (1000 * 60 * 60);
-      
-      let percentage = 0;
-      if (hoursUntilBooking >= 24) {
-        percentage = 100;
-      } else if (hoursUntilBooking >= 12) {
-        percentage = 50;
-      } else {
-        percentage = 0;
-      }
-      
-      setRefundPercentage(percentage);
-      setRefundAmount((bookingData.totalAmount * percentage) / 100);
-      
+      setBooking(response.data.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load booking details');
     } finally {
       setLoading(false);
     }
   };
+
+  // Both come from the server; 0 when nothing is refundable
+  const refundPercentage = booking?.refundPercentage || 0;
+  const refundAmount = Number(booking?.refundableAmount || 0);
+  const noRefundReason = booking?.paymentStatus === 'PAID'
+    ? 'Cancellations must be made at least 12 hours before the booking time to be eligible for a refund.'
+    : 'Only paid bookings that have not been refunded can be refunded.';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -67,8 +53,8 @@ const RefundRequest = () => {
       return;
     }
     
-    if (refundAmount === 0) {
-      setError('No refund available. Cancellations must be made at least 12 hours before booking time.');
+    if (!refundAmount) {
+      setError(noRefundReason);
       return;
     }
 
@@ -78,9 +64,12 @@ const RefundRequest = () => {
       
       await refundAPI.requestRefund(bookingId, reason);
       
-      // Replace alert() with modal
+      const goToBookings = () => navigate('/bookings');
       modal.success('Refund request submitted successfully! An admin will review it soon.', {
-        onClose: () => navigate('/bookings')
+        confirmText: 'View Bookings',
+        autoDismiss: false,
+        onConfirm: goToBookings,
+        onDismiss: goToBookings
       });
       
     } catch (err) {
@@ -156,6 +145,7 @@ const RefundRequest = () => {
           <div className="refund-policy">
             <h3>Refund Policy</h3>
             <ul>
+              <li>Cancelled by the provider or admin: 100% refund</li>
               <li>24+ hours before booking: 100% refund</li>
               <li>12-24 hours before booking: 50% refund</li>
               <li>Less than 12 hours: No refund</li>
@@ -163,7 +153,7 @@ const RefundRequest = () => {
           </div>
         </div>
 
-        {refundAmount === 0 ? (
+        {!refundAmount ? (
           <div className="no-refund-alert">
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <circle cx="12" cy="12" r="10"/>
@@ -171,7 +161,7 @@ const RefundRequest = () => {
               <line x1="12" y1="16" x2="12.01" y2="16"/>
             </svg>
             <h3>No Refund Available</h3>
-            <p>Cancellations must be made at least 12 hours before the booking time to be eligible for a refund.</p>
+            <p>{noRefundReason}</p>
             <button onClick={() => navigate('/bookings')} className="btn btn-outline">
               Back to Bookings
             </button>

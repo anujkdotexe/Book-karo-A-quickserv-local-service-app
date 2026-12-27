@@ -27,7 +27,6 @@ const TermsOfService = lazy(() => import('../../pages/Support/TermsOfService'));
 const PrivacyPolicy = lazy(() => import('../../pages/Support/PrivacyPolicy'));
 const Cart = lazy(() => import('../../pages/Cart/Cart'));
 const CartCheckout = lazy(() => import('../../pages/Cart/CartCheckout'));
-const Payment = lazy(() => import('../../pages/Payment/Payment'));
 const CartPayment = lazy(() => import('../../pages/Payment/CartPayment'));
 const RefundRequest = lazy(() => import('../../pages/RefundRequest'));
 
@@ -38,6 +37,7 @@ const VendorBookings = lazy(() => import('../../pages/Vendor/VendorBookings'));
 const VendorAnalytics = lazy(() => import('../../pages/Vendor/VendorAnalytics'));
 const VendorAvailability = lazy(() => import('../../pages/Vendor/VendorAvailability'));
 const VendorReviews = lazy(() => import('../../pages/Vendor/VendorReviews'));
+const BecomeVendor = lazy(() => import('../../pages/Vendor/BecomeVendor'));
 
 // Admin Pages (Lazy loaded)
 const AdminDashboard = lazy(() => import('../../pages/Admin/AdminDashboard'));
@@ -50,6 +50,8 @@ const AdminCoupons = lazy(() => import('../../pages/Admin/AdminCoupons'));
 const AdminAnnouncements = lazy(() => import('../../pages/Admin/AdminAnnouncements'));
 const AdminBanners = lazy(() => import('../../pages/Admin/AdminBanners'));
 const AdminFAQs = lazy(() => import('../../pages/Admin/AdminFAQs'));
+const AdminCategories = lazy(() => import('../../pages/Admin/AdminCategories'));
+const AdminImport = lazy(() => import('../../pages/Admin/AdminImport'));
 const PlatformAnalytics = lazy(() => import('../../pages/Admin/PlatformAnalytics'));
 const AdminAuditLogs = lazy(() => import('../../pages/Admin/AdminAuditLogs'));
 const ContentManagement = lazy(() => import('../../pages/Admin/ContentManagement'));
@@ -109,21 +111,9 @@ const AppRoutes = () => {
             <NotificationList />
           </ProtectedRoute>
         } />
-        <Route path="/services" element={
-          <ProtectedRoute>
-            <Services />
-          </ProtectedRoute>
-        } />
-        <Route path="/categories" element={
-          <ProtectedRoute>
-            <CategoryBrowse />
-          </ProtectedRoute>
-        } />
-        <Route path="/services/:id" element={
-          <ProtectedRoute>
-            <ServiceDetail />
-          </ProtectedRoute>
-        } />
+        <Route path="/services" element={<Services />} />
+        <Route path="/categories" element={<CategoryBrowse />} />
+        <Route path="/services/:id" element={<ServiceDetail />} />
         <Route path="/bookings" element={
           <ProtectedRoute allowedRoles={['USER']}>
             <Bookings />
@@ -144,14 +134,15 @@ const AppRoutes = () => {
             <CartCheckout />
           </ProtectedRoute>
         } />
-        <Route path="/payment" element={
-          <ProtectedRoute allowedRoles={['USER']}>
-            <Payment />
-          </ProtectedRoute>
-        } />
         <Route path="/payment/cart" element={
           <ProtectedRoute allowedRoles={['USER']}>
             <CartPayment />
+          </ProtectedRoute>
+        } />
+
+        <Route path="/become-vendor" element={
+          <ProtectedRoute allowedRoles={['USER']}>
+            <BecomeVendor />
           </ProtectedRoute>
         } />
 
@@ -251,6 +242,16 @@ const AppRoutes = () => {
         <Route path="/admin/faqs" element={
           <ProtectedRoute allowedRoles={['ADMIN']}>
             <AdminFAQs />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/categories" element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AdminCategories />
+          </ProtectedRoute>
+        } />
+        <Route path="/admin/import" element={
+          <ProtectedRoute allowedRoles={['ADMIN']}>
+            <AdminImport />
           </ProtectedRoute>
         } />
         <Route path="/admin/audit-logs" element={

@@ -15,19 +15,19 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class SearchAnalyticsService {
 
     private final SearchAnalyticsRepository searchAnalyticsRepository;
     private final UserRepository userRepository;
 
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void trackSearch(String searchTerm, int resultsCount, Long userId, HttpServletRequest request) {
         User user = null;
         if (userId != null) {
             user = userRepository.findById(userId).orElse(null);
             if (user == null) {
-                // Log warning if user ID provided but not found
-                System.out.println("Warning: User ID " + userId + " not found for search analytics");
+                log.warn("User ID {} not found for search analytics", userId);
             }
         }
 
@@ -53,13 +53,7 @@ public class SearchAnalyticsService {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getHeader("X-Real-IP");
-        }
-        if (ip == null || ip.isEmpty() || "unknown".equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
+        String ip = request.getRemoteAddr();
         return ip != null && ip.length() > 45 ? ip.substring(0, 45) : ip;
     }
 }

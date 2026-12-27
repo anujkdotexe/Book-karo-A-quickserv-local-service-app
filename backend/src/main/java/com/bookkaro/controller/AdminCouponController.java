@@ -31,12 +31,12 @@ public class AdminCouponController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<CouponDto>>> getAllCoupons() {
         List<Coupon> coupons = couponService.getAllCoupons();
+        java.util.Map<Long, Long> usage = couponUsageRepository.countGroupedByCoupon().stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
         List<CouponDto> couponDtos = coupons.stream()
                 .map(coupon -> {
                     CouponDto dto = CouponDto.fromEntity(coupon);
-                    // Get usage count from coupon_usages table
-                    long usageCount = couponUsageRepository.countByCouponId(coupon.getId());
-                    dto.setUsageCount((int) usageCount);
+                    dto.setUsageCount(usage.getOrDefault(coupon.getId(), 0L).intValue());
                     return dto;
                 })
                 .collect(Collectors.toList());

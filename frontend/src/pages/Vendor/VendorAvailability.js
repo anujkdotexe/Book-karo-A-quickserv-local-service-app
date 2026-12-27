@@ -48,6 +48,7 @@ const VendorAvailability = () => {
   };
 
   const handleOpenModal = (availability = null) => {
+    setError(null);
     if (availability) {
       setEditingAvailability(availability);
       setFormData({
@@ -71,6 +72,7 @@ const VendorAvailability = () => {
   };
 
   const handleCloseModal = () => {
+    setError(null);
     setShowModal(false);
     setEditingAvailability(null);
     setFormData({
@@ -206,7 +208,7 @@ const VendorAvailability = () => {
         </button>
       </div>
 
-      {error && (
+      {error && !showModal && (
         <div className="error-message">
           <i className="fas fa-exclamation-circle"></i>
           {error}
@@ -320,6 +322,11 @@ const VendorAvailability = () => {
               </button>
             </div>
             <form onSubmit={handleSubmit}>
+              {error && (
+                <div className="error-message" role="alert">
+                  {error}
+                </div>
+              )}
               <div className="form-grid">
                 <div className="form-group">
                   <label htmlFor="dayOfWeek">

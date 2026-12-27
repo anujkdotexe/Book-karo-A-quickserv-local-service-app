@@ -1,30 +1,8 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
-import { authAPI } from '../services/api';
+import { authAPI, isTokenExpired } from '../services/api';
 import { useToast } from '../components/Toast/Toast';
 
 const AuthContext = createContext();
-
-// Helper to check if token is expired
-const isTokenExpired = (token) => {
-  if (!token) return true;
-  
-  try {
-    // JWT tokens have 3 parts separated by dots
-    const parts = token.split('.');
-    if (parts.length !== 3) return true;
-    
-    // Decode the payload (second part)
-    const payload = JSON.parse(atob(parts[1]));
-    
-    // Check expiration (exp is in seconds, Date.now() is in milliseconds)
-    if (!payload.exp) return false; // No expiration set
-    
-    return payload.exp * 1000 < Date.now();
-  } catch (error) {
-    console.error('Error checking token expiration:', error);
-    return true; // Treat as expired if we can't parse it
-  }
-};
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
@@ -78,6 +56,11 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await authAPI.login({ email, password });
 
+      // Failed logins come back as 200 with success=false
+      if (!response.data?.success || !response.data.data) {
+        return { success: false, message: response.data?.message || 'Login failed' };
+      }
+
       const { token, id, email: userEmail, firstName, lastName, role, roles } = response.data.data;
 
       const userData = { 
@@ -107,6 +90,10 @@ export const AuthProvider = ({ children }) => {
   const register = async (userData) => {
     try {
       const response = await authAPI.register(userData);
+      if (!response.data?.success || !response.data.data) {
+        return { success: false, message: response.data?.message || 'Registration failed' };
+      }
+
       const { token, id, email, firstName, lastName, role, roles } = response.data.data;
 
       const user = { 
@@ -141,6 +128,12 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // A password change invalidates the old token and returns a new one
+  const updateToken = (newToken) => {
+    localStorage.setItem('token', newToken);
+    setToken(newToken);
+  };
+
   const logout = () => {
     // Clear all auth-related data
     localStorage.removeItem('token');
@@ -168,6 +161,7 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     logout,
+    updateToken,
     isAuthenticated: !!token,
   };
 

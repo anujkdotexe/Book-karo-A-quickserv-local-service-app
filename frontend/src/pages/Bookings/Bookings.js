@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { bookingAPI } from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import Pager from '../../components/Pager/Pager';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import './Bookings.css';
 
@@ -11,6 +12,8 @@ const Bookings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [statusFilter, setStatusFilter] = useState(location.state?.filter || 'ALL'); // URL filter support
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [statusCounts, setStatusCounts] = useState({
     ALL: 0,
     PENDING: 0,
@@ -21,19 +24,10 @@ const Bookings = () => {
 
   const loadStatusCounts = async () => {
     try {
-      const statuses = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
-      const counts = {};
-      
-      for (const status of statuses) {
-        const statusFilter = status === 'ALL' ? null : status;
-        const response = await bookingAPI.getUserBookings(statusFilter);
-        const bookingsData = response.data.data?.content || [];
-        counts[status] = bookingsData.length;
-      }
-      
-      setStatusCounts(counts);
+      const response = await bookingAPI.getStatusCounts();
+      setStatusCounts(prev => ({ ...prev, ...response.data.data }));
     } catch (err) {
-      console.error('Failed to load status counts:', err);
+      // Counts are decoration; the list reports its own errors
     }
   };
 
@@ -42,8 +36,11 @@ const Bookings = () => {
     setError('');
     try {
       const response = await bookingAPI.getUserBookings(
-        statusFilter === 'ALL' ? null : statusFilter
+        statusFilter === 'ALL' ? null : statusFilter,
+        page,
+        10
       );
+      setTotalPages(response.data.data?.totalPages || 0);
       const bookingsData = response.data.data?.content || [];
       // Deduplicate bookings by ID
       const uniqueBookings = Array.from(
@@ -55,7 +52,7 @@ const Bookings = () => {
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   useEffect(() => {
     fetchBookings();
@@ -64,6 +61,11 @@ const Bookings = () => {
   useEffect(() => {
     loadStatusCounts();
   }, []);
+
+  const changeFilter = (status) => {
+    setStatusFilter(status);
+    setPage(0);
+  };
 
   const getStatusLabel = (status) => {
     const labels = {
@@ -86,31 +88,31 @@ const Bookings = () => {
         <div className="bookings-filter fade-in">
           <button
             className={`filter-btn ${statusFilter === 'ALL' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('ALL')}
+            onClick={() => changeFilter('ALL')}
           >
             All ({statusCounts.ALL})
           </button>
           <button
             className={`filter-btn ${statusFilter === 'PENDING' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('PENDING')}
+            onClick={() => changeFilter('PENDING')}
           >
             Pending ({statusCounts.PENDING})
           </button>
           <button
             className={`filter-btn ${statusFilter === 'CONFIRMED' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('CONFIRMED')}
+            onClick={() => changeFilter('CONFIRMED')}
           >
             Confirmed ({statusCounts.CONFIRMED})
           </button>
           <button
             className={`filter-btn ${statusFilter === 'COMPLETED' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('COMPLETED')}
+            onClick={() => changeFilter('COMPLETED')}
           >
             Completed ({statusCounts.COMPLETED})
           </button>
           <button
             className={`filter-btn ${statusFilter === 'CANCELLED' ? 'active' : ''}`}
-            onClick={() => setStatusFilter('CANCELLED')}
+            onClick={() => changeFilter('CANCELLED')}
           >
             Cancelled ({statusCounts.CANCELLED})
           </button>
@@ -179,6 +181,14 @@ const Bookings = () => {
                     <span className="detail-label">Time:</span>
                     <span className="detail-value">{booking.bookingTime}</span>
                   </div>
+                  {['PARTIAL', 'REFUNDED'].includes(booking.paymentStatus) && (
+                    <div className="booking-detail-row">
+                      <span className="detail-label">Payment:</span>
+                      <span className="detail-value">
+                        {booking.paymentStatus === 'PARTIAL' ? 'Partially refunded' : 'Refunded'}
+                      </span>
+                    </div>
+                  )}
                   <div className="booking-detail-row">
                     <span className="detail-label">Service Provider:</span>
                     <span className="detail-value">{booking.vendorName}</span>
@@ -228,8 +238,8 @@ const Bookings = () => {
               <div className="empty-state-benefits">
                 <h3>Why book with Book-Karo?</h3>
                 <ul>
-                  <li>Browse 165+ quality services across multiple categories</li>
-                  <li>Verified service providers with real customer ratings</li>
+                  <li>Browse services across multiple categories</li>
+                  <li>Compare service providers by customer ratings</li>
                   <li>Easy and secure booking process</li>
                   <li>Track your bookings in real-time</li>
                 </ul>
@@ -244,6 +254,8 @@ const Bookings = () => {
             </Link>
           </div>
         )}
+
+        <Pager page={page} totalPages={totalPages} onChange={setPage} />
       </div>
     </div>
   );

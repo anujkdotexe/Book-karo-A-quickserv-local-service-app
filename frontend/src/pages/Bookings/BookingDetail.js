@@ -4,25 +4,8 @@ import { bookingAPI, reviewAPI, refundAPI } from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import Breadcrumb from '../../components/Breadcrumb/Breadcrumb';
+import { formatRupees } from '../../services/cartQuote';
 import './BookingDetail.css';
-
-// Calculate refund based on payment time (matches RefundService.java logic)
-const calculateRefundPercentage = (bookingDate, bookingTime, paymentCreatedAt = null) => {
-  const bookingDateTime = new Date(`${bookingDate}T${bookingTime}`);
-  
-  // Use payment time if available, otherwise use current time (less accurate)
-  const referenceTime = paymentCreatedAt ? new Date(paymentCreatedAt) : new Date();
-  
-  const hoursDiff = (bookingDateTime - referenceTime) / (1000 * 60 * 60);
-  
-  if (hoursDiff >= 24) {
-    return 100; // Full refund
-  } else if (hoursDiff >= 12) {
-    return 50; // Half refund
-  } else {
-    return 0; // No refund
-  }
-};
 
 const BookingDetail = () => {
   const { id } = useParams();
@@ -39,7 +22,6 @@ const BookingDetail = () => {
   const [reviewError, setReviewError] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState('');
   const [refund, setRefund] = useState(null);
-  const [refundEligible, setRefundEligible] = useState(false);
   const [checkingRefund, setCheckingRefund] = useState(false);
 
   const fetchBookingDetails = useCallback(async () => {
@@ -57,32 +39,17 @@ const BookingDetail = () => {
     fetchBookingDetails();
   }, [fetchBookingDetails]);
 
-  // Check for existing refund and calculate refund eligibility
+  // Load an existing refund request, if any
   useEffect(() => {
     const checkRefundStatus = async () => {
       if (!booking) return;
 
       setCheckingRefund(true);
-      
-      // Check if refund exists for this booking
       try {
         const response = await refundAPI.getRefundByBooking(booking.id);
         setRefund(response.data.data);
       } catch (err) {
-        // No refund exists, check eligibility
         setRefund(null);
-        
-        // Calculate hours until booking
-        const bookingDateTime = new Date(`${booking.bookingDate}T${booking.bookingTime}`);
-        const now = new Date();
-        const hoursDiff = (bookingDateTime - now) / (1000 * 60 * 60);
-        
-        // Eligible if: CONFIRMED/PENDING status AND >12 hours before booking
-        const eligible = 
-          ['CONFIRMED', 'PENDING'].includes(booking.status) && 
-          hoursDiff >= 12;
-        
-        setRefundEligible(eligible);
       } finally {
         setCheckingRefund(false);
       }
@@ -111,12 +78,11 @@ const BookingDetail = () => {
       });
       
       setReviewSuccess('Review submitted successfully');
+      setBooking((current) => ({ ...current, reviewed: true }));
       setShowReviewForm(false);
       setReviewData({ rating: 5, comment: '' });
       
-      setTimeout(() => {
-        fetchBookingDetails();
-      }, 1500);
+      fetchBookingDetails();
     } catch (err) {
       setReviewError(err.response?.data?.message || 'Failed to submit review');
     }
@@ -126,8 +92,11 @@ const BookingDetail = () => {
     modal.confirm('Are you sure you want to cancel this booking?', {
       onConfirm: async () => {
         try {
-          await bookingAPI.updateBookingStatus(id, 'CANCELLED');
-          modal.success('Booking cancelled successfully');
+          const response = await bookingAPI.cancelBooking(id);
+          const refundable = response.data.data?.refundableAmount;
+          modal.success(refundable > 0
+            ? `Booking cancelled. You can now request a refund of ${formatRupees(refundable)}.`
+            : 'Booking cancelled successfully');
           fetchBookingDetails();
         } catch (err) {
           const errorMsg = err.response?.data?.message || 'Failed to cancel booking';
@@ -159,6 +128,23 @@ const BookingDetail = () => {
       CANCELLED: 'Cancelled'
     };
     return labels[status] || status;
+  };
+
+  const canCancel = ['PENDING', 'CONFIRMED'].includes(booking?.status);
+  // The API reports 0 when nothing can be refunded; a rejected request may be repeated
+  const canRequestRefund = !checkingRefund
+    && (!refund || refund.status === 'REJECTED')
+    && booking?.paymentStatus === 'PAID'
+    && !['COMPLETED', 'NO_SHOW'].includes(booking?.status)
+    && booking?.refundableAmount > 0;
+
+  const paymentLabels = {
+    UNPAID: 'Unpaid',
+    PAID: 'Paid',
+    PARTIAL: 'Partially refunded',
+    REFUNDED: 'Refunded',
+    FAILED: 'Failed',
+    N_A: 'Not applicable'
   };
 
   if (loading) {
@@ -215,18 +201,30 @@ const BookingDetail = () => {
                     <span className="info-value">{booking.serviceName || 'N/A'}</span>
                   </div>
                   <div className="info-item">
-                    <span className="info-label">Category:</span>
-                    <span className="info-value">{booking.category || 'N/A'}</span>
-                  </div>
-                  <div className="info-item">
                     <span className="info-label">Service Provider:</span>
                     <span className="info-value">{booking.vendorName || 'N/A'}</span>
                   </div>
                   <div className="info-item">
                     <span className="info-label">Price:</span>
-                    <span className="info-value">
-                      ₹{booking.price != null ? parseFloat(booking.price).toFixed(2) : '0.00'}
-                    </span>
+                    <span className="info-value">{formatRupees(booking.servicePrice)}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Service Fee:</span>
+                    <span className="info-value">{formatRupees(booking.serviceFee)}</span>
+                  </div>
+                  {booking.discountAmount > 0 && (
+                    <div className="info-item">
+                      <span className="info-label">Discount:</span>
+                      <span className="info-value">-{formatRupees(booking.discountAmount)}</span>
+                    </div>
+                  )}
+                  <div className="info-item">
+                    <span className="info-label">Total:</span>
+                    <span className="info-value">{formatRupees(booking.totalAmount)}</span>
+                  </div>
+                  <div className="info-item">
+                    <span className="info-label">Payment:</span>
+                    <span className="info-value">{paymentLabels[booking.paymentStatus] || booking.paymentStatus}</span>
                   </div>
                 </div>
               </section>
@@ -273,7 +271,9 @@ const BookingDetail = () => {
                 )}
               </section>
 
-              {booking.status === 'COMPLETED' && (
+              {reviewSuccess && <div className="success-message">{reviewSuccess}</div>}
+
+              {booking.status === 'COMPLETED' && !booking.reviewed && (
                 <section className="detail-section">
                   <h3>Review This Service</h3>
                   {!showReviewForm ? (
@@ -286,7 +286,6 @@ const BookingDetail = () => {
                   ) : (
                     <div className="review-form-container">
                       {reviewError && <div className="error-message">{reviewError}</div>}
-                      {reviewSuccess && <div className="success-message">{reviewSuccess}</div>}
                       
                       <form onSubmit={handleReviewSubmit}>
                         <div className="form-group">
@@ -406,7 +405,7 @@ const BookingDetail = () => {
                     </div>
                     <div className="refund-info-row">
                       <span className="refund-label">Refund Amount:</span>
-                      <span className="refund-value">₹{refund.refundAmount}</span>
+                      <span className="refund-value">₹{refund.amount}</span>
                     </div>
                     <div className="refund-info-row">
                       <span className="refund-label">Requested:</span>
@@ -420,54 +419,37 @@ const BookingDetail = () => {
                         <p>{refund.reason}</p>
                       </div>
                     )}
-                    {refund.adminNote && (
-                      <div className="refund-admin-note">
-                        <strong>Admin Note:</strong>
-                        <p>{refund.adminNote}</p>
-                      </div>
-                    )}
                   </div>
                 </div>
               )}
 
               {/* Actions Card - Cancel or Request Refund */}
-              {(booking.status === 'PENDING' || booking.status === 'CONFIRMED') && !refund && (
+              {(canCancel || canRequestRefund) && (
                 <div className="action-card">
                   <h3>Actions</h3>
-                  
-                  {booking.status === 'PENDING' && (
-                    <>
-                      <button 
-                        className="btn btn-danger btn-block"
-                        onClick={handleCancelBooking}
-                      >
-                        Cancel Booking
-                      </button>
-                      <p className="action-note">
-                        You can cancel this booking before it is confirmed
-                      </p>
-                    </>
+
+                  {canCancel && (
+                    <button
+                      className="btn btn-danger btn-block"
+                      onClick={handleCancelBooking}
+                    >
+                      Cancel Booking
+                    </button>
                   )}
-                  
-                  {refundEligible && !checkingRefund && (
+
+                  {canRequestRefund && (
                     <>
-                      <button 
+                      <button
                         className="btn btn-warning btn-block"
                         onClick={() => navigate(`/refunds/request/${booking.id}`)}
-                        style={{ marginTop: booking.status === 'PENDING' ? '12px' : '0' }}
+                        style={{ marginTop: canCancel ? '12px' : '0' }}
                       >
                         Request Refund
                       </button>
                       <p className="action-note">
-                        Request a refund for this booking (eligible for {calculateRefundPercentage(booking.bookingDate, booking.bookingTime)}% refund)
+                        Eligible for a {booking.refundPercentage}% refund ({formatRupees(booking.refundableAmount)})
                       </p>
                     </>
-                  )}
-                  
-                  {!refundEligible && !checkingRefund && ['CONFIRMED', 'PENDING'].includes(booking.status) && (
-                    <p className="action-note refund-not-eligible">
-                      Refund not available - booking is less than 12 hours away
-                    </p>
                   )}
                 </div>
               )}

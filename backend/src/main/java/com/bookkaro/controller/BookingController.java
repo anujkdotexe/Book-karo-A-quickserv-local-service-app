@@ -1,17 +1,13 @@
 package com.bookkaro.controller;
 
 import com.bookkaro.dto.*;
+import com.bookkaro.exception.ConflictException;
 import com.bookkaro.model.Booking;
 import com.bookkaro.model.Booking.BookingStatus;
-import com.bookkaro.model.Booking.PaymentStatus;
-import com.bookkaro.model.Service;
-import com.bookkaro.model.User;
-import com.bookkaro.repository.BookingRepository;
-import com.bookkaro.repository.ServiceRepository;
-import com.bookkaro.repository.UserRepository;
-import com.bookkaro.service.AuditLogService;
-import com.bookkaro.service.NotificationService;
+import com.bookkaro.service.BookingService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.data.domain.Page;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,49 +16,36 @@ import org.springframework.web.bind.annotation.*;
 
 import jakarta.validation.Valid;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
+import java.util.function.Supplier;
 
 @RestController
 @RequestMapping("/bookings")
 @RequiredArgsConstructor
 public class BookingController {
 
-    private final BookingRepository bookingRepository;
-    private final ServiceRepository serviceRepository;
-    private final UserRepository userRepository;
-    private final AuditLogService auditLogService;
-    private final NotificationService notificationService;
-    private final com.bookkaro.service.BookingService bookingService;
+    private final BookingService bookingService;
 
     @PostMapping
     public ResponseEntity<ApiResponse<BookingDto>> createBooking(
             @Valid @RequestBody CreateBookingRequest request,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        
-        // Parse booking time (supports formats like "10:00 AM", "14:30", "2:30 PM")
+
         LocalTime bookingTime = parseBookingTime(request.getBookingTime());
-        
-        // Delegate business logic to BookingService
-        Booking booking = bookingService.createBooking(
-            request.getServiceId(),
-            request.getAddressId(),
-            request.getBookingDate(),
-            bookingTime,
-            request.getCouponCode(),
-            email,
-            request.getNotes()
-        );
+        Booking booking = retryable(() -> bookingService.createBooking(
+                request.getServiceId(),
+                request.getAddressId(),
+                request.getBookingDate(),
+                bookingTime,
+                request.getCouponCode(),
+                authentication.getName(),
+                request.getNotes()));
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Booking created successfully", convertToDto(booking)));
+                .body(ApiResponse.success("Booking created successfully", bookingService.toDto(booking)));
     }
 
     @GetMapping
@@ -71,36 +54,32 @@ public class BookingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        org.springframework.data.domain.Page<Booking> bookingPage;
-        if (status != null) {
-            bookingPage = bookingRepository.findByUserIdAndStatus(user.getId(), status, 
-                org.springframework.data.domain.PageRequest.of(page, size));
-        } else {
-            bookingPage = bookingRepository.findByUserId(user.getId(), 
-                org.springframework.data.domain.PageRequest.of(page, size));
-        }
-
-        List<BookingDto> bookingDtos = bookingPage.getContent().stream()
-                .map(this::convertToDto)
-                .collect(Collectors.toList());
+        Page<Booking> bookings = bookingService.customerBookings(
+                authentication.getName(), status, null, null, null, page, size);
 
         Map<String, Object> response = new HashMap<>();
-        response.put("content", bookingDtos);
-        response.put("currentPage", bookingPage.getNumber());
-        response.put("totalPages", bookingPage.getTotalPages());
-        response.put("totalElements", bookingPage.getTotalElements());
-        response.put("size", bookingPage.getSize());
+        response.put("content", bookingService.toDtos(bookings.getContent()));
+        response.put("currentPage", bookings.getNumber());
+        response.put("totalPages", bookings.getTotalPages());
+        response.put("totalElements", bookings.getTotalElements());
+        response.put("size", bookings.getSize());
 
         return ResponseEntity.ok(ApiResponse.success("Bookings retrieved successfully", response));
     }
 
     /**
-     * Enhanced booking history with filters
+     * Number of bookings per status for the current customer
+     * GET /bookings/counts
+     */
+    @GetMapping("/counts")
+    public ResponseEntity<ApiResponse<Map<String, Long>>> getStatusCounts(Authentication authentication) {
+        return ResponseEntity.ok(ApiResponse.success("Booking counts retrieved successfully",
+                bookingService.customerStatusCounts(authentication.getName())));
+    }
+
+    /**
+     * Booking history with filters
      * GET /bookings/history?status=CONFIRMED&startDate=2025-01-01&endDate=2025-12-31&category=Plumbing&page=0&size=10
      */
     @GetMapping("/history")
@@ -112,39 +91,16 @@ public class BookingController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Get all bookings first
-        List<Booking> allBookings = bookingRepository.findByUserOrderByBookingDateDesc(user);
-        
-        // Apply filters
-        List<Booking> filteredBookings = allBookings.stream()
-                .filter(booking -> status == null || booking.getStatus() == status)
-                .filter(booking -> startDate == null || !booking.getScheduledAt().toLocalDate().isBefore(startDate))
-                .filter(booking -> endDate == null || !booking.getScheduledAt().toLocalDate().isAfter(endDate))
-                .filter(booking -> category == null || 
-                    (booking.getService().getCategory() != null && 
-                     booking.getService().getCategory().getName().equalsIgnoreCase(category)))
-                .collect(Collectors.toList());
-        
-        // Manual pagination
-        int start = page * size;
-        int end = Math.min(start + size, filteredBookings.size());
-        List<Booking> paginatedBookings = filteredBookings.subList(start, end);
-        
-        List<BookingDto> bookingDtos = paginatedBookings.stream()
-                .map(this::convertToDto)
-                .collect(Collectors.toList());
-        
+        Page<Booking> bookings = bookingService.customerBookings(
+                authentication.getName(), status, startDate, endDate, category, page, size);
+
         Map<String, Object> response = new HashMap<>();
-        response.put("bookings", bookingDtos);
-        response.put("totalElements", filteredBookings.size());
-        response.put("totalPages", (int) Math.ceil((double) filteredBookings.size() / size));
-        response.put("currentPage", page);
-        response.put("pageSize", size);
+        response.put("bookings", bookingService.toDtos(bookings.getContent()));
+        response.put("totalElements", bookings.getTotalElements());
+        response.put("totalPages", bookings.getTotalPages());
+        response.put("currentPage", bookings.getNumber());
+        response.put("pageSize", bookings.getSize());
 
         return ResponseEntity.ok(ApiResponse.success("Booking history retrieved successfully", response));
     }
@@ -153,22 +109,10 @@ public class BookingController {
     public ResponseEntity<ApiResponse<BookingDto>> getBookingById(
             @PathVariable Long id,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        Booking booking = bookingRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-
-        // Check if user owns this booking or is the service provider
-        if (!booking.getUser().getId().equals(user.getId()) && 
-            !booking.getService().getVendor().getId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Access denied"));
-        }
-
-        return ResponseEntity.ok(ApiResponse.success("Booking retrieved successfully", convertToDto(booking)));
+        Booking booking = bookingService.getVisibleBooking(id, authentication.getName());
+        return ResponseEntity.ok(ApiResponse.success("Booking retrieved successfully",
+                bookingService.toDtoFor(booking, authentication.getName())));
     }
 
     @PutMapping("/{id}/status")
@@ -176,180 +120,41 @@ public class BookingController {
             @PathVariable Long id,
             @Valid @RequestBody UpdateBookingStatusRequest request,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        Booking booking = bookingRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-
-        // Check authorization
-        boolean isCustomer = booking.getUser().getId().equals(user.getId());
-        boolean isVendor = booking.getService().getVendor().getId().equals(user.getId());
-
-        if (!isCustomer && !isVendor) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Access denied"));
-        }
-
-        // Validate status transitions
-        BookingStatus newStatus = request.getStatus();
-        BookingStatus currentStatus = booking.getStatus();
-
-        if (isCustomer && newStatus == BookingStatus.CANCELLED && currentStatus == BookingStatus.PENDING) {
-            booking.setStatus(newStatus);
-        } else if (isVendor && (newStatus == BookingStatus.CONFIRMED || newStatus == BookingStatus.COMPLETED)) {
-            // Prevent completing booking without payment
-            if (newStatus == BookingStatus.COMPLETED && booking.getPaymentStatus() != PaymentStatus.PAID) {
-                return ResponseEntity.badRequest()
-                        .body(ApiResponse.error("Cannot complete booking - payment not received"));
-            }
-            booking.setStatus(newStatus);
-        } else {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Invalid status transition"));
-        }
-
-        booking = bookingRepository.save(booking);
-        
-        // Create notification for customer about status change
-        String notifTitle = "";
-        String notifMessage = "";
-        if (newStatus == BookingStatus.CONFIRMED) {
-            notifTitle = "Booking Confirmed";
-            notifMessage = String.format("Your booking for %s has been confirmed by the vendor. Scheduled for %s.",
-                booking.getService().getServiceName(), booking.getBookingDate());
-        } else if (newStatus == BookingStatus.COMPLETED) {
-            notifTitle = "Booking Completed";
-            notifMessage = String.format("Your booking for %s has been completed. Thank you for using our service!",
-                booking.getService().getServiceName());
-        } else if (newStatus == BookingStatus.CANCELLED) {
-            notifTitle = "Booking Cancelled";
-            notifMessage = String.format("Your booking for %s has been cancelled.",
-                booking.getService().getServiceName());
-        }
-        
-        if (!notifTitle.isEmpty()) {
-            try {
-                notificationService.createBookingNotification(
-                    booking, 
-                    "BOOKING_STATUS", 
-                    notifTitle, 
-                    notifMessage
-                );
-            } catch (Exception e) {
-                // Log but don't fail the status update if notification fails
-                System.err.println("Failed to create notification: " + e.getMessage());
-            }
-        }
-        
-        // Audit log for status update
-        Map<String, Object> auditData = new HashMap<>();
-        auditData.put("previousStatus", currentStatus.toString());
-        auditData.put("newStatus", newStatus.toString());
-        auditData.put("updatedBy", isVendor ? "vendor" : "customer");
-        auditData.put("serviceId", booking.getService().getId());
-        auditData.put("serviceName", booking.getService().getServiceName());
-        auditLogService.log("BOOKING", booking.getId(), "UPDATE_STATUS", user.getId(), auditData);
-
-        return ResponseEntity.ok(ApiResponse.success("Booking status updated successfully", convertToDto(booking)));
+        Booking booking = bookingService.changeStatusAsUser(id, authentication.getName(), request.getStatus());
+        return ResponseEntity.ok(ApiResponse.success("Booking status updated successfully",
+                bookingService.toDtoFor(booking, authentication.getName())));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> cancelBooking(
             @PathVariable Long id,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        Booking booking = bookingRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-
-        // Only customer can cancel and only if pending
-        if (!booking.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Access denied"));
-        }
-
-        if (booking.getStatus() != BookingStatus.PENDING) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Only pending bookings can be cancelled"));
-        }
-
-        BookingStatus previousStatus = booking.getStatus();
-        booking.setStatus(BookingStatus.CANCELLED);
-        bookingRepository.save(booking);
-        
-        // Create cancellation notification
-        try {
-            notificationService.createBookingNotification(
-                booking,
-                "BOOKING_CANCELLED",
-                "Booking Cancelled",
-                String.format("Your booking for %s on %s has been cancelled.",
-                    booking.getService().getServiceName(), booking.getBookingDate())
-            );
-        } catch (Exception e) {
-            System.err.println("Failed to create cancellation notification: " + e.getMessage());
-        }
-        
-        // Audit log for cancellation
-        Map<String, Object> auditData = new HashMap<>();
-        auditData.put("previousStatus", previousStatus.toString());
-        auditData.put("reason", "Customer cancellation");
-        auditData.put("serviceId", booking.getService().getId());
-        auditData.put("serviceName", booking.getService().getServiceName());
-        auditLogService.log("BOOKING", booking.getId(), "CANCEL", user.getId(), auditData);
-
+        bookingService.cancelAsCustomer(id, authentication.getName(), "Customer cancellation");
         return ResponseEntity.ok(ApiResponse.success("Booking cancelled successfully", null));
     }
 
     /**
-     * Enhanced cancellation with refund logic
+     * Cancel a booking, with an optional reason
      * PUT /bookings/{id}/cancel
      */
     @PutMapping("/{id}/cancel")
     public ResponseEntity<ApiResponse<Map<String, Object>>> cancelBookingWithRefund(
             @PathVariable Long id,
-            @Valid @RequestBody CancelBookingRequest request,
+            @RequestBody(required = false) CancelBookingRequest request,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        Booking booking = bookingRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-
-        // Only customer can cancel
-        if (!booking.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Access denied"));
-        }
-
-        // Only pending or confirmed bookings can be cancelled
-        if (booking.getStatus() != BookingStatus.PENDING && booking.getStatus() != BookingStatus.CONFIRMED) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Only pending or confirmed bookings can be cancelled"));
-        }
-
-        // Update booking status to cancelled
-        String previousStatus = booking.getStatus().toString();
-        booking.setStatus(BookingStatus.CANCELLED);
-        booking.setUpdatedAt(LocalDateTime.now());
-        bookingRepository.save(booking);
-
-        // Log the cancellation
-        auditLogService.logBookingCancellation(id, user.getId(), 
-            request.getReason() != null ? request.getReason() : "Customer cancelled", 
-            previousStatus);
+        String reason = request != null && request.getReason() != null && !request.getReason().isBlank()
+                ? request.getReason() : "Customer cancelled";
+        Booking booking = bookingService.cancelAsCustomer(id, authentication.getName(), reason);
+        BookingDto dto = bookingService.toDto(booking);
 
         Map<String, Object> response = new HashMap<>();
         response.put("bookingId", booking.getId());
         response.put("status", "CANCELLED");
+        response.put("refundPercentage", dto.getRefundPercentage());
+        response.put("refundableAmount", dto.getRefundableAmount());
         response.put("message", "Booking cancelled successfully. To request a refund, please visit the Refunds section.");
 
         return ResponseEntity.ok(ApiResponse.success("Booking cancelled successfully", response));
@@ -364,54 +169,11 @@ public class BookingController {
             @PathVariable Long id,
             @Valid @RequestBody RescheduleBookingRequest request,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        Booking booking = bookingRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
-
-        // Only customer can reschedule
-        if (!booking.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Access denied"));
-        }
-
-        // Only pending or confirmed bookings can be rescheduled
-        if (booking.getStatus() != BookingStatus.PENDING && booking.getStatus() != BookingStatus.CONFIRMED) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Only pending or confirmed bookings can be rescheduled"));
-        }
-
-        // Validate new date is in the future
-        LocalDateTime newBookingDateTime = LocalDateTime.of(request.getBookingDate(), request.getBookingTime());
-        if (newBookingDateTime.isBefore(LocalDateTime.now())) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Cannot reschedule to a past date/time"));
-        }
-
-        // Check availability (simple check - no double booking on same time)
-        final Long bookingId = booking.getId();
-        final LocalDate requestDate = request.getBookingDate();
-        final LocalTime requestTime = request.getBookingTime();
-        boolean isSlotAvailable = bookingRepository.findByServiceVendorEntityOrderByBookingDateDesc(booking.getService().getVendor())
-                .stream()
-                .noneMatch(b -> b.getScheduledAt().toLocalDate().equals(requestDate) 
-                        && b.getScheduledAt().toLocalTime().equals(requestTime)
-                        && !b.getId().equals(bookingId)
-                        && (b.getStatus() == BookingStatus.PENDING || b.getStatus() == BookingStatus.CONFIRMED));
-        
-        if (!isSlotAvailable) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.error("Selected time slot is not available"));
-        }
-
-        // Update booking
-        booking.setScheduledAt(newBookingDateTime);
-        Booking updatedBooking = bookingRepository.save(booking);
-
-        return ResponseEntity.ok(ApiResponse.success("Booking rescheduled successfully", convertToDto(updatedBooking)));
+        Booking booking = retryable(() -> bookingService.reschedule(id, authentication.getName(),
+                request.getBookingDate(), request.getBookingTime(), request.getReason()));
+        return ResponseEntity.ok(ApiResponse.success("Booking rescheduled successfully",
+                bookingService.toDto(booking)));
     }
 
     /**
@@ -422,57 +184,18 @@ public class BookingController {
     public ResponseEntity<ApiResponse<List<AvailableSlot>>> getServiceAvailability(
             @PathVariable Long serviceId,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        
-        Service service = serviceRepository.findByIdWithVendor(serviceId)
-                .orElseThrow(() -> new RuntimeException("Service not found"));
 
-        // Get all bookings for this vendor on the requested date
-        List<Booking> existingBookings = bookingRepository.findByServiceVendorEntityOrderByBookingDateDesc(service.getVendor())
-                .stream()
-                .filter(b -> b.getScheduledAt().toLocalDate().equals(date))
-                .filter(b -> b.getStatus() == BookingStatus.PENDING || b.getStatus() == BookingStatus.CONFIRMED)
-                .collect(Collectors.toList());
-
-        // Generate time slots (9 AM to 6 PM, 1-hour slots)
-        List<AvailableSlot> slots = new ArrayList<>();
-        for (int hour = 9; hour < 18; hour++) {
-            LocalTime slotTime = LocalTime.of(hour, 0);
-            LocalTime nextSlot = slotTime.plusHours(1);
-            
-            boolean isBooked = existingBookings.stream()
-                    .anyMatch(b -> b.getScheduledAt().toLocalTime().equals(slotTime));
-            
-            slots.add(AvailableSlot.builder()
-                    .startTime(slotTime)
-                    .endTime(nextSlot)
-                    .available(!isBooked)
-                    .build());
-        }
-
-        return ResponseEntity.ok(ApiResponse.success("Availability retrieved successfully", slots));
+        return ResponseEntity.ok(ApiResponse.success("Availability retrieved successfully",
+                bookingService.availableSlots(serviceId, date)));
     }
 
     @GetMapping("/vendor")
     public ResponseEntity<ApiResponse<List<BookingDto>>> getVendorBookings(
             @RequestParam(required = false) BookingStatus status,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User vendor = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        List<Booking> bookings;
-        if (status != null) {
-            bookings = bookingRepository.findByServiceVendorAndStatus(vendor, status);
-        } else {
-            bookings = bookingRepository.findByServiceVendorOrderByBookingDateDesc(vendor);
-        }
-
-        List<BookingDto> bookingDtos = bookings.stream()
-                .map(this::convertToDto)
-                .collect(Collectors.toList());
-
-        return ResponseEntity.ok(ApiResponse.success("Vendor bookings retrieved successfully", bookingDtos));
+        return ResponseEntity.ok(ApiResponse.success("Vendor bookings retrieved successfully",
+                bookingService.vendorBookings(authentication.getName(), status)));
     }
 
     /**
@@ -484,106 +207,23 @@ public class BookingController {
             @PathVariable Long id,
             @Valid @RequestBody RepeatBookingRequest request,
             Authentication authentication) {
-        
-        String email = authentication.getName();
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
 
-        // Get original booking
-        Booking originalBooking = bookingRepository.findByIdWithDetails(id)
-                .orElseThrow(() -> new RuntimeException("Original booking not found"));
-
-        // Verify user owns the original booking
-        if (!originalBooking.getUser().getId().equals(user.getId())) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("Access denied: You can only repeat your own bookings"));
-        }
-
-        // Validate the service is still available
-        Service service = originalBooking.getService();
-        if (!service.getIsAvailable() || service.getApprovalStatus() != Service.ApprovalStatus.APPROVED) {
-            throw new RuntimeException("Service is no longer available for booking");
-        }
-
-        // Parse and validate new booking time
         LocalTime bookingTime = parseBookingTime(request.getBookingTime());
-        LocalDateTime newBookingDateTime = LocalDateTime.of(request.getBookingDate(), bookingTime);
-        
-        if (newBookingDateTime.isBefore(LocalDateTime.now())) {
-            throw new RuntimeException("Cannot book in the past. Please select a future date and time");
-        }
-
-        // Validate against service availability hours
-        if (service.getAvailableFromTime() != null && service.getAvailableToTime() != null) {
-            if (bookingTime.isBefore(service.getAvailableFromTime()) || 
-                bookingTime.isAfter(service.getAvailableToTime())) {
-                throw new RuntimeException(String.format(
-                    "Booking time must be between %s and %s", 
-                    service.getAvailableFromTime(), service.getAvailableToTime()
-                ));
-            }
-        }
-
-        // Clone the booking with new date/time
-        LocalDateTime newScheduledAt = LocalDateTime.of(request.getBookingDate(), bookingTime);
-        
-        Booking newBooking = Booking.builder()
-                .user(user)
-                .vendor(service.getVendor())
-                .service(service)
-                .scheduledAt(newScheduledAt)
-                .specialRequests(request.getNotes() != null ? request.getNotes() : originalBooking.getNotes())
-                .priceTotal(service.getPrice()) // Use current price
-                .status(BookingStatus.PENDING)
-                .paymentStatus(PaymentStatus.UNPAID)
-                .build();
-
-        newBooking = bookingRepository.save(newBooking);
+        Booking booking = retryable(() -> bookingService.repeat(id, authentication.getName(),
+                request.getBookingDate(), bookingTime, request.getNotes()));
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Booking repeated successfully. Please proceed to payment.", convertToDto(newBooking)));
+                .body(ApiResponse.success("Booking repeated successfully. Please proceed to payment.",
+                        bookingService.toDto(booking)));
     }
 
-    private BookingDto convertToDto(Booking booking) {
-        BookingDto dto = new BookingDto();
-        dto.setId(booking.getId());
-        dto.setBookingReference(booking.getBookingReference());
-        
-        // Null-safe user handling
-        if (booking.getUser() != null) {
-            dto.setUserId(booking.getUser().getId());
-            dto.setUserName(booking.getUser().getFullName());
-            dto.setUserEmail(booking.getUser().getEmail());
+    // Serializable transactions can lose a race; report that as a retryable conflict
+    private static <T> T retryable(Supplier<T> action) {
+        try {
+            return action.get();
+        } catch (ConcurrencyFailureException e) {
+            throw new ConflictException("That time slot was just updated. Please try again.");
         }
-        
-        // Null-safe service handling
-        if (booking.getService() != null) {
-            dto.setServiceId(booking.getService().getId());
-            dto.setServiceName(booking.getServiceNameAtBooking() != null ? 
-                booking.getServiceNameAtBooking() : booking.getService().getServiceName());
-        }
-        
-        // Null-safe vendor handling
-        if (booking.getVendor() != null) {
-            dto.setVendorId(booking.getVendor().getId());
-            dto.setVendorName(booking.getVendor().getBusinessName());
-        }
-        dto.setScheduledAt(booking.getScheduledAt());
-        // Legacy fields for backward compatibility
-        if (booking.getScheduledAt() != null) {
-            dto.setBookingDate(booking.getScheduledAt().toLocalDate());
-            dto.setBookingTime(booking.getScheduledAt().toLocalTime());
-        }
-        dto.setStatus(booking.getStatus().toString());
-        dto.setPaymentStatus(booking.getPaymentStatus() != null ? 
-            booking.getPaymentStatus().toString() : "UNPAID");
-        dto.setPriceTotal(booking.getPriceTotal());
-        dto.setTotalAmount(booking.getPriceTotal()); // Legacy field
-        dto.setPriceCurrency(booking.getPriceCurrency());
-        dto.setNotes(booking.getNotes());
-        dto.setCreatedAt(booking.getCreatedAt());
-        dto.setUpdatedAt(booking.getUpdatedAt());
-        return dto;
     }
 
     /**
@@ -591,7 +231,7 @@ public class BookingController {
      * - "10:00 AM" or "2:30 PM" (12-hour format with AM/PM)
      * - "14:30" or "09:00" (24-hour format)
      */
-    private LocalTime parseBookingTime(String timeStr) {
+    static LocalTime parseBookingTime(String timeStr) {
         if (timeStr == null || timeStr.trim().isEmpty()) {
             throw new IllegalArgumentException("Booking time cannot be empty");
         }
@@ -599,18 +239,14 @@ public class BookingController {
         timeStr = timeStr.trim().toUpperCase();
 
         try {
-            // Check if it contains AM/PM (12-hour format)
             if (timeStr.contains("AM") || timeStr.contains("PM")) {
                 boolean isPM = timeStr.contains("PM");
-                // Remove AM/PM and trim
                 timeStr = timeStr.replace("AM", "").replace("PM", "").trim();
 
-                // Parse hour and minute
                 String[] parts = timeStr.split(":");
                 int hour = Integer.parseInt(parts[0].trim());
                 int minute = parts.length > 1 ? Integer.parseInt(parts[1].trim()) : 0;
 
-                // Convert 12-hour to 24-hour
                 if (isPM && hour != 12) {
                     hour += 12;
                 } else if (!isPM && hour == 12) {
@@ -618,12 +254,11 @@ public class BookingController {
                 }
 
                 return LocalTime.of(hour, minute);
-            } else {
-                // 24-hour format (e.g., "14:30")
-                return LocalTime.parse(timeStr);
             }
+            // LocalTime.parse needs a two digit hour; "9:30" is accepted too
+            return LocalTime.parse(timeStr.indexOf(':') == 1 ? "0" + timeStr : timeStr);
         } catch (Exception e) {
-            throw new IllegalArgumentException("Invalid booking time format: " + timeStr + 
+            throw new IllegalArgumentException("Invalid booking time format: " + timeStr +
                 ". Expected format: '10:00 AM', '2:30 PM', or '14:30'");
         }
     }

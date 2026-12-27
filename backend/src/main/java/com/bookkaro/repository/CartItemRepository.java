@@ -18,4 +18,13 @@ public interface CartItemRepository extends JpaRepository<CartItem, Long> {
     void deleteByUserId(Long userId);
     
     long countByUserId(Long userId);
+
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT c FROM CartItem c JOIN FETCH c.service s LEFT JOIN FETCH s.category " +
+            "LEFT JOIN FETCH s.vendor v LEFT JOIN FETCH v.user WHERE c.user.id = :userId ORDER BY c.id")
+    List<CartItem> findWithDetailsByUserId(@org.springframework.data.repository.query.Param("userId") Long userId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.data.jpa.repository.Query("DELETE FROM CartItem c WHERE c.service.id = :serviceId")
+    int deleteByServiceId(@org.springframework.data.repository.query.Param("serviceId") Long serviceId);
 }

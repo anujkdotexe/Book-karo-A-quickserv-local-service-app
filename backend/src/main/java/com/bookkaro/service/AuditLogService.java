@@ -1,5 +1,6 @@
 package com.bookkaro.service;
 
+import com.bookkaro.security.SecurityUtils;
 import com.bookkaro.model.AuditLog;
 import com.bookkaro.repository.AuditLogRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,33 +26,10 @@ public class AuditLogService {
 
     /**
      * Extract IP address from HTTP request
-     * Handles X-Forwarded-For header for proxied requests
      */
     private String extractIpAddress(HttpServletRequest request) {
-        if (request == null) {
-            return "127.0.0.1"; // Fallback for non-HTTP contexts
-        }
-        
-        String ipAddress = request.getHeader("X-Forwarded-For");
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getHeader("Proxy-Client-IP");
-        }
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getHeader("HTTP_X_FORWARDED_FOR");
-        }
-        if (ipAddress == null || ipAddress.isEmpty() || "unknown".equalsIgnoreCase(ipAddress)) {
-            ipAddress = request.getRemoteAddr();
-        }
-        
-        // X-Forwarded-For can contain multiple IPs, take the first one
-        if (ipAddress != null && ipAddress.contains(",")) {
-            ipAddress = ipAddress.split(",")[0].trim();
-        }
-        
-        return ipAddress;
+        // Proxy headers are resolved by the server (server.forward-headers-strategy), never read here
+        return request == null ? "127.0.0.1" : request.getRemoteAddr();
     }
 
     /**
@@ -96,6 +74,14 @@ public class AuditLogService {
     }
 
     /**
+     * Log an action performed by the signed-in admin
+     */
+    @Transactional
+    public void logAdmin(String entityType, Long entityId, String action, Map<String, Object> details) {
+        log(entityType, entityId, action, SecurityUtils.currentUserId(), details);
+    }
+
+    /**
      * Log vendor approval action
      */
     public void logVendorApproval(Long vendorId, Long adminId, String newStatus, String previousStatus, String reason) {
@@ -111,7 +97,7 @@ public class AuditLogService {
      */
     public void logVendorSuspension(Long vendorId, Long adminId, String reason) {
         log("vendor", vendorId, "suspended", adminId, Map.of(
-            "reason", reason
+            "reason", reason != null ? reason : ""
         ));
     }
 
@@ -129,7 +115,7 @@ public class AuditLogService {
      */
     public void logBookingCancellation(Long bookingId, Long userId, String reason, String previousStatus) {
         log("booking", bookingId, "cancelled", userId, Map.of(
-            "reason", reason,
+            "reason", reason != null ? reason : "",
             "previousStatus", previousStatus
         ));
     }

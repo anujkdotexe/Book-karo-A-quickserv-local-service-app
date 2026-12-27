@@ -1,31 +1,41 @@
 package com.bookkaro.service;
+
 import com.bookkaro.dto.BookingDto;
 import com.bookkaro.dto.CreateServiceRequest;
 import com.bookkaro.dto.ServiceDto;
 import com.bookkaro.dto.UpdateServiceRequest;
+import com.bookkaro.dto.VendorAvailabilityDto;
 import com.bookkaro.dto.VendorDashboardStats;
 import com.bookkaro.exception.BadRequestException;
 import com.bookkaro.exception.ConflictException;
+import com.bookkaro.exception.ResourceNotFoundException;
 import com.bookkaro.exception.UnauthorizedException;
 import com.bookkaro.model.Booking;
-import com.bookkaro.model.CartItem;
 import com.bookkaro.model.Category;
-import com.bookkaro.model.Vendor;
 import com.bookkaro.model.Review;
+import com.bookkaro.model.Vendor;
+import com.bookkaro.model.VendorAvailability;
 import com.bookkaro.repository.BookingRepository;
 import com.bookkaro.repository.CartItemRepository;
 import com.bookkaro.repository.CategoryRepository;
-import com.bookkaro.repository.ServiceRepository;
-import com.bookkaro.repository.VendorRepository;
-import com.bookkaro.repository.VendorAvailabilityRepository;
 import com.bookkaro.repository.ReviewRepository;
+import com.bookkaro.repository.ServiceRepository;
+import com.bookkaro.repository.VendorAvailabilityRepository;
+import com.bookkaro.repository.VendorRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +46,8 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class VendorService {
 
+    private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HH:mm");
+
     private final VendorRepository vendorRepository;
     private final BookingRepository bookingRepository;
     private final CartItemRepository cartItemRepository;
@@ -44,134 +56,110 @@ public class VendorService {
     private final VendorAvailabilityRepository availabilityRepository;
     private final ReviewRepository reviewRepository;
     private final AuditLogService auditLogService;
+    private final BookingService bookingService;
 
     /**
      * Get vendor dashboard statistics
      */
     public VendorDashboardStats getDashboardStats(Long userId) {
         Vendor vendor = getVendorByUserId(userId);
-        
+
         List<com.bookkaro.model.Service> vendorServices = serviceRepository.findByVendorId(vendor.getId());
-        List<Long> serviceIds = vendorServices.stream().map(com.bookkaro.model.Service::getId).collect(Collectors.toList());
-        
-        // Get all bookings for vendor's services
-        List<Booking> allBookings = serviceIds.isEmpty() ? new ArrayList<>() : 
-            bookingRepository.findByServiceIdIn(serviceIds);
-        
-        // Calculate statistics
-        long totalBookings = allBookings.size();
-        long pendingBookings = allBookings.stream().filter(b -> b.getStatus() == Booking.BookingStatus.PENDING).count();
-        long confirmedBookings = allBookings.stream().filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED).count();
-        long completedBookings = allBookings.stream().filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED).count();
-        
-        long totalServices = vendorServices.size();
+        // Newest first
+        List<Booking> allBookings = bookingRepository.findByVendorIdWithDetails(vendor.getId());
+        Map<String, Long> counts = BookingService.toCounts(bookingRepository.countByStatusForVendor(vendor.getId()));
+
         long activeServices = vendorServices.stream().filter(com.bookkaro.model.Service::getIsAvailable).count();
-        
-        // Calculate revenue
-        BigDecimal totalRevenue = allBookings.stream()
+
+        List<Booking> completed = allBookings.stream()
             .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
-            .map(b -> b.getService().getPrice())
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-        
-        LocalDateTime monthStart = LocalDateTime.now().withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0);
-        BigDecimal monthlyRevenue = allBookings.stream()
-            .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
+            .toList();
+
+        LocalDateTime monthStart = LocalDate.now().withDayOfMonth(1).atStartOfDay();
+        BigDecimal totalRevenue = earnings(completed);
+        BigDecimal monthlyRevenue = earnings(completed.stream()
             .filter(b -> b.getCreatedAt().isAfter(monthStart))
-            .map(b -> b.getService().getPrice())
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
-        
-        // Calculate average rating
-        double averageRating = vendor.getAverageRating() != null ? 
+            .toList());
+
+        double averageRating = vendor.getAverageRating() != null ?
             vendor.getAverageRating().doubleValue() : 0.0;
-        
-        // Count availability slots
-        int availabilitySlots = availabilityRepository.findByVendorId(vendor.getId()).size();
-        
-        // Calculate average response time (time from PENDING to CONFIRMED)
-        String avgResponseTime = calculateAvgResponseTime(allBookings);
-        
-        // Get recent bookings (last 5)
+
         List<VendorDashboardStats.RecentBooking> recentBookings = allBookings.stream()
-            .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
             .limit(5)
             .map(booking -> VendorDashboardStats.RecentBooking.builder()
                 .id(booking.getId())
                 .customerName(booking.getUser().getFullName())
                 .serviceName(booking.getService().getServiceName())
                 .status(booking.getStatus().toString())
-                .bookingDate(booking.getScheduledAt() != null 
-                    ? booking.getScheduledAt().toLocalDate().toString() 
+                .bookingDate(booking.getScheduledAt() != null
+                    ? booking.getScheduledAt().toLocalDate().toString()
                     : booking.getCreatedAt().toLocalDate().toString())
-                .price(booking.getService().getPrice())
+                .price(BookingService.vendorAmount(booking))
+                .vendorAmount(BookingService.vendorAmount(booking))
                 .build())
             .collect(Collectors.toList());
-        
-        // Get top performing services
+
+        Map<Long, List<Booking>> byService = allBookings.stream()
+            .collect(Collectors.groupingBy(b -> b.getService().getId()));
+
         List<VendorDashboardStats.ServicePerformance> topServices = vendorServices.stream()
             .map(service -> {
-                long bookingCount = allBookings.stream()
-                    .filter(b -> b.getService().getId().equals(service.getId()))
-                    .count();
-                BigDecimal revenue = allBookings.stream()
-                    .filter(b -> b.getService().getId().equals(service.getId()))
-                    .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
-                    .map(b -> b.getService().getPrice())
-                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+                List<Booking> own = byService.getOrDefault(service.getId(), List.of());
                 return VendorDashboardStats.ServicePerformance.builder()
                     .serviceId(service.getId())
                     .serviceName(service.getServiceName())
-                    .bookingCount(bookingCount)
-                    .revenue(revenue)
-                    .averageRating(service.getAverageRating() != null ? 
+                    .bookingCount((long) own.size())
+                    .revenue(earnings(own.stream()
+                        .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
+                        .toList()))
+                    .averageRating(service.getAverageRating() != null ?
                         service.getAverageRating().doubleValue() : 0.0)
                     .build();
             })
             .sorted((a, b) -> Long.compare(b.getBookingCount(), a.getBookingCount()))
             .limit(5)
             .collect(Collectors.toList());
-        
-        // Get weekly revenue data (last 7 days)
+
+        // Weekly revenue data (last 7 days)
         List<VendorDashboardStats.RevenueData> weeklyRevenue = new ArrayList<>();
-        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd");
         for (int i = 6; i >= 0; i--) {
             LocalDate date = LocalDate.now().minusDays(i);
-            LocalDateTime startOfDay = date.atStartOfDay();
-            LocalDateTime endOfDay = date.plusDays(1).atStartOfDay();
-            
-            BigDecimal dayRevenue = allBookings.stream()
-                .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
-                .filter(b -> b.getCreatedAt().isAfter(startOfDay) && b.getCreatedAt().isBefore(endOfDay))
-                .map(b -> b.getService().getPrice())
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            
-            long dayBookings = allBookings.stream()
-                .filter(b -> b.getCreatedAt().isAfter(startOfDay) && b.getCreatedAt().isBefore(endOfDay))
-                .count();
-            
+            List<Booking> day = allBookings.stream()
+                .filter(b -> b.getCreatedAt().toLocalDate().equals(date))
+                .toList();
+
             weeklyRevenue.add(VendorDashboardStats.RevenueData.builder()
-                .date(date.format(formatter))
-                .amount(dayRevenue)
-                .bookings(dayBookings)
+                .date(date.toString())
+                .amount(earnings(day.stream()
+                    .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED)
+                    .toList()))
+                .bookings((long) day.size())
                 .build());
         }
-        
+
         return VendorDashboardStats.builder()
-            .totalBookings(totalBookings)
-            .pendingBookings(pendingBookings)
-            .confirmedBookings(confirmedBookings)
-            .completedBookings(completedBookings)
-            .totalServices(totalServices)
+            .totalBookings(counts.get("ALL"))
+            .pendingBookings(counts.get("PENDING"))
+            .confirmedBookings(counts.get("CONFIRMED"))
+            .completedBookings(counts.get("COMPLETED"))
+            .totalServices((long) vendorServices.size())
             .activeServices(activeServices)
             .totalRevenue(totalRevenue)
             .monthlyRevenue(monthlyRevenue)
             .averageRating(averageRating)
-            .totalReviews(vendor.getTotalReviews().longValue())
-            .availabilitySlots(availabilitySlots)
-            .avgResponseTime(avgResponseTime)
+            .totalReviews(vendor.getTotalReviews() != null ? vendor.getTotalReviews().longValue() : 0L)
+            .availabilitySlots(availabilityRepository.findByVendorId(vendor.getId()).size())
+            .avgResponseTime(calculateAvgResponseTime(allBookings))
             .recentBookings(recentBookings)
             .topServices(topServices)
             .weeklyRevenue(weeklyRevenue)
             .build();
+    }
+
+    private static BigDecimal earnings(List<Booking> bookings) {
+        return bookings.stream()
+            .map(BookingService::vendorAmount)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
@@ -180,33 +168,27 @@ public class VendorService {
      */
     private String calculateAvgResponseTime(List<Booking> bookings) {
         List<Booking> confirmedBookings = bookings.stream()
-            .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED || 
+            .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
                          b.getStatus() == Booking.BookingStatus.COMPLETED)
             .collect(Collectors.toList());
-        
+
         if (confirmedBookings.isEmpty()) {
             return "N/A";
         }
-        
-        // Calculate average time difference between createdAt and updatedAt
-        // This is an approximation - ideally we'd track status change timestamps
+
         long totalMinutes = confirmedBookings.stream()
             .filter(b -> b.getUpdatedAt() != null)
             .mapToLong(b -> java.time.Duration.between(b.getCreatedAt(), b.getUpdatedAt()).toMinutes())
             .sum();
-        
+
         long avgMinutes = totalMinutes / Math.max(confirmedBookings.size(), 1);
-        
-        // Format as hours, minutes, or days
+
         if (avgMinutes < 60) {
             return avgMinutes + "m";
-        } else if (avgMinutes < 1440) { // Less than 24 hours
-            double hours = avgMinutes / 60.0;
-            return String.format("%.1fh", hours);
-        } else {
-            double days = avgMinutes / 1440.0;
-            return String.format("%.1fd", days);
+        } else if (avgMinutes < 1440) {
+            return String.format("%.1fh", avgMinutes / 60.0);
         }
+        return String.format("%.1fd", avgMinutes / 1440.0);
     }
 
     /**
@@ -214,34 +196,14 @@ public class VendorService {
      */
     public Vendor getVendorByUserId(Long userId) {
         return vendorRepository.findByUserId(userId)
-            .orElseThrow(() -> new RuntimeException("Vendor profile not found for user"));
+            .orElseThrow(() -> new ResourceNotFoundException("Vendor profile not found for user"));
     }
 
-    /**
-     * Get vendor bookings
-     */
-    public List<BookingDto> getVendorBookings(Long userId, String status) {
+    // Writes need a vendor who is not suspended, rejected or deactivated
+    private Vendor requireActiveVendor(Long userId) {
         Vendor vendor = getVendorByUserId(userId);
-        List<com.bookkaro.model.Service> vendorServices = serviceRepository.findByVendorId(vendor.getId());
-        List<Long> serviceIds = vendorServices.stream().map(com.bookkaro.model.Service::getId).collect(Collectors.toList());
-        
-        if (serviceIds.isEmpty()) {
-            return new ArrayList<>();
-        }
-        
-        List<Booking> bookings = bookingRepository.findByServiceIdIn(serviceIds);
-        
-        if (status != null && !status.equals("ALL")) {
-            Booking.BookingStatus bookingStatus = Booking.BookingStatus.valueOf(status);
-            bookings = bookings.stream()
-                .filter(b -> b.getStatus() == bookingStatus)
-                .collect(Collectors.toList());
-        }
-        
-        return bookings.stream()
-            .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-            .map(this::convertToDto)
-            .collect(Collectors.toList());
+        BookingService.requireActiveVendor(vendor);
+        return vendor;
     }
 
     /**
@@ -249,85 +211,31 @@ public class VendorService {
      */
     public Map<String, Object> getVendorBookingsPaginated(Long userId, String statusStr, int page, int size) {
         Vendor vendor = getVendorByUserId(userId);
-        
-        List<com.bookkaro.model.Service> vendorServices = serviceRepository.findByVendorId(vendor.getId());
-        List<Long> serviceIds = vendorServices.stream().map(com.bookkaro.model.Service::getId).collect(Collectors.toList());
-        
-        Map<String, Object> response = new HashMap<>();
-        
-        if (serviceIds.isEmpty()) {
-            response.put("content", new ArrayList<>());
-            response.put("currentPage", 0);
-            response.put("totalPages", 0);
-            response.put("totalElements", 0L);
-            response.put("size", size);
-            return response;
-        }
-        
-        List<Booking> allBookings = bookingRepository.findByServiceIdIn(serviceIds);
-        
-        // Filter by status if provided
+
+        EnumSet<Booking.BookingStatus> statuses = EnumSet.allOf(Booking.BookingStatus.class);
         if (statusStr != null && !statusStr.isEmpty() && !statusStr.equals("ALL")) {
             try {
-                Booking.BookingStatus status = Booking.BookingStatus.valueOf(statusStr.toUpperCase());
-                allBookings = allBookings.stream()
-                    .filter(b -> b.getStatus() == status)
-                    .collect(Collectors.toList());
+                statuses = EnumSet.of(Booking.BookingStatus.valueOf(statusStr.toUpperCase()));
             } catch (IllegalArgumentException e) {
-                // Invalid status, return all bookings
+                // Unknown status: return all bookings
             }
         }
-        
-        // Sort by most recent first
-        allBookings.sort((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()));
-        
-        // Manual pagination
-        int totalElements = allBookings.size();
-        int totalPages = (int) Math.ceil((double) totalElements / size);
-        int startIndex = page * size;
-        int endIndex = Math.min(startIndex + size, totalElements);
-        
-        List<Booking> pageBookings = startIndex < totalElements ? 
-            allBookings.subList(startIndex, endIndex) : new ArrayList<>();
-        
-        List<BookingDto> bookingDtos = pageBookings.stream()
-            .map(this::convertToDto)
-            .collect(Collectors.toList());
-        
-        response.put("content", bookingDtos);
-        response.put("currentPage", page);
-        response.put("totalPages", totalPages);
-        response.put("totalElements", (long) totalElements);
-        response.put("size", size);
-        
+
+        Page<Booking> bookings = bookingRepository.findPageByVendorId(vendor.getId(), statuses,
+            PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 1000)));
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("content", bookingService.toVendorDtos(bookings.getContent()));
+        response.put("currentPage", bookings.getNumber());
+        response.put("totalPages", bookings.getTotalPages());
+        response.put("totalElements", bookings.getTotalElements());
+        response.put("size", bookings.getSize());
         return response;
     }
-    
-    /**
-     * Convert Booking entity to BookingDto
-     */
-    private BookingDto convertToDto(Booking booking) {
-        LocalDateTime scheduledTime = booking.getScheduledAt() != null 
-            ? booking.getScheduledAt() 
-            : booking.getCreatedAt();
-            
-        return BookingDto.builder()
-            .id(booking.getId())
-            .userId(booking.getUser().getId())
-            .userName(booking.getUser().getFirstName() + " " + booking.getUser().getLastName())
-            .userEmail(booking.getUser().getEmail())
-            .serviceId(booking.getService().getId())
-            .serviceName(booking.getService().getServiceName())
-            .vendorId(booking.getService().getVendor().getId())
-            .vendorName(booking.getService().getVendor().getBusinessName())
-            .bookingDate(scheduledTime.toLocalDate())
-            .bookingTime(scheduledTime.toLocalTime())
-            .status(booking.getStatus().name())
-            .totalAmount(booking.getPriceTotal())
-            .notes(booking.getNotes())
-            .createdAt(booking.getCreatedAt())
-            .updatedAt(booking.getUpdatedAt())
-            .build();
+
+    public Map<String, Long> getBookingStatusCounts(Long userId) {
+        return BookingService.toCounts(
+            bookingRepository.countByStatusForVendor(getVendorByUserId(userId).getId()));
     }
 
     /**
@@ -336,55 +244,21 @@ public class VendorService {
     @Transactional
     public BookingDto updateBookingStatus(Long userId, Long bookingId, String newStatus) {
         Vendor vendor = getVendorByUserId(userId);
-        Booking booking = bookingRepository.findById(bookingId)
-            .orElseThrow(() -> new RuntimeException("Booking not found"));
-        
-        // Verify booking belongs to vendor's services
+        Booking booking = bookingService.requireBooking(bookingId);
+
         if (!booking.getService().getVendor().getId().equals(vendor.getId())) {
             throw new UnauthorizedException("Unauthorized: Booking does not belong to your services");
         }
-        
-        Booking.BookingStatus currentStatus = booking.getStatus();
-        Booking.BookingStatus newBookingStatus;
-        
+
+        Booking.BookingStatus status;
         try {
-            newBookingStatus = Booking.BookingStatus.valueOf(newStatus);
+            status = Booking.BookingStatus.valueOf(newStatus);
         } catch (IllegalArgumentException e) {
             throw new BadRequestException("Invalid booking status: " + newStatus);
         }
-        
-        // Validate status transitions
-        if (currentStatus == Booking.BookingStatus.CANCELLED) {
-            throw new BadRequestException("Cannot update a cancelled booking");
-        }
-        
-        if (currentStatus == Booking.BookingStatus.COMPLETED) {
-            throw new BadRequestException("Cannot update a completed booking");
-        }
-        
-        // Vendors can only set: CONFIRMED, COMPLETED, CANCELLED
-        if (newBookingStatus != Booking.BookingStatus.CONFIRMED && 
-            newBookingStatus != Booking.BookingStatus.COMPLETED && 
-            newBookingStatus != Booking.BookingStatus.CANCELLED) {
-            throw new BadRequestException("Invalid status transition. Vendors can only set: CONFIRMED, COMPLETED, or CANCELLED");
-        }
-        
-        // PENDING -> CONFIRMED/CANCELLED
-        // CONFIRMED -> COMPLETED
-        if (currentStatus == Booking.BookingStatus.PENDING) {
-            if (newBookingStatus != Booking.BookingStatus.CONFIRMED && 
-                newBookingStatus != Booking.BookingStatus.CANCELLED) {
-                throw new BadRequestException("Pending bookings can only be confirmed or cancelled");
-            }
-        } else if (currentStatus == Booking.BookingStatus.CONFIRMED) {
-            if (newBookingStatus != Booking.BookingStatus.COMPLETED) {
-                throw new BadRequestException("Confirmed bookings can only be marked as completed");
-            }
-        }
-        
-        booking.setStatus(newBookingStatus);
-        Booking savedBooking = bookingRepository.save(booking);
-        return convertToDto(savedBooking);
+
+        return bookingService.toVendorDto(bookingService.changeStatus(
+            booking, status, userId, BookingService.Actor.VENDOR, null));
     }
 
     /**
@@ -392,8 +266,7 @@ public class VendorService {
      */
     public List<ServiceDto> getVendorServices(Long userId) {
         Vendor vendor = getVendorByUserId(userId);
-        List<com.bookkaro.model.Service> services = serviceRepository.findByVendorId(vendor.getId());
-        return services.stream()
+        return serviceRepository.findByVendorId(vendor.getId()).stream()
                 .map(ServiceDto::fromEntity)
                 .collect(Collectors.toList());
     }
@@ -403,32 +276,20 @@ public class VendorService {
      * Validates service city matches vendor city
      */
     @Transactional
-    public com.bookkaro.model.Service createService(Long userId, CreateServiceRequest request) {
-        Vendor vendor = getVendorByUserId(userId);
-        
-        // Validate price is positive
-        if (request.getPrice() == null || request.getPrice().compareTo(java.math.BigDecimal.ZERO) <= 0) {
+    public ServiceDto createService(Long userId, CreateServiceRequest request) {
+        Vendor vendor = requireActiveVendor(userId);
+
+        if (request.getPrice() == null || request.getPrice().signum() <= 0) {
             throw new BadRequestException("Price must be greater than 0");
         }
-        
-        // Get category
-        Category category = categoryRepository.findById(request.getCategoryId())
-            .orElseThrow(() -> new RuntimeException("Category not found"));
-        
-        // Validate service city matches vendor city
-        if (request.getCity() != null && vendor.getCity() != null) {
-            if (!request.getCity().equalsIgnoreCase(vendor.getCity())) {
-                throw new BadRequestException(String.format(
-                    "Service city '%s' must match vendor city '%s'. Vendors can only create services in their own city.",
-                    request.getCity(), vendor.getCity()
-                ));
-            }
-        }
-        
-        // Create service entity
+
+        Category category = requireCategory(request.getCategoryId());
+        requireVendorCity(vendor, request.getCity());
+
         com.bookkaro.model.Service service = com.bookkaro.model.Service.builder()
             .vendor(vendor)
             .category(category)
+            .categoryLegacy(category.getName()) // search still reads this column
             .serviceName(request.getServiceName())
             .description(request.getDescription())
             .price(request.getPrice())
@@ -438,10 +299,9 @@ public class VendorService {
             .isAvailable(false) // New services are not available until approved
             .approvalStatus(com.bookkaro.model.Service.ApprovalStatus.PENDING)
             .build();
-        
+
         service = serviceRepository.save(service);
-        
-        // Audit log for service creation
+
         Map<String, Object> auditData = new HashMap<>();
         auditData.put("serviceName", service.getServiceName());
         auditData.put("categoryId", category.getId());
@@ -450,8 +310,8 @@ public class VendorService {
         auditData.put("city", service.getCity());
         auditData.put("status", "PENDING_APPROVAL");
         auditLogService.log("SERVICE", service.getId(), "CREATE", userId, auditData);
-        
-        return service;
+
+        return ServiceDto.fromEntity(service);
     }
 
     /**
@@ -459,39 +319,16 @@ public class VendorService {
      * Validates service city matches vendor city (also applies to updates)
      */
     @Transactional
-    public com.bookkaro.model.Service updateService(Long userId, Long serviceId, UpdateServiceRequest request) {
-        Vendor vendor = getVendorByUserId(userId);
-        com.bookkaro.model.Service service = serviceRepository.findById(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
-        
-        // Verify service has vendor assigned
-        if (service.getVendor() == null) {
-            throw new RuntimeException("Service has no vendor assigned");
-        }
-        
-        // Verify service belongs to vendor
-        if (!service.getVendor().getId().equals(vendor.getId())) {
-            throw new UnauthorizedException("Unauthorized: Service does not belong to you");
-        }
-        
-        // Validate if city is being changed, it matches vendor city
-        if (request.getCity() != null && vendor.getCity() != null) {
-            if (!request.getCity().equalsIgnoreCase(vendor.getCity())) {
-                throw new RuntimeException(String.format(
-                    "Service city '%s' must match vendor city '%s'. Vendors can only create services in their own city.",
-                    request.getCity(), vendor.getCity()
-                ));
-            }
-        }
-        
-        // Update category if provided
+    public ServiceDto updateService(Long userId, Long serviceId, UpdateServiceRequest request) {
+        Vendor vendor = requireActiveVendor(userId);
+        com.bookkaro.model.Service service = requireOwnService(vendor, serviceId);
+        requireVendorCity(vendor, request.getCity());
+
         if (request.getCategoryId() != null) {
-            Category category = categoryRepository.findById(request.getCategoryId())
-                .orElseThrow(() -> new RuntimeException("Category not found"));
+            Category category = requireCategory(request.getCategoryId());
             service.setCategory(category);
+            service.setCategoryLegacy(category.getName());
         }
-        
-        // Update fields if provided
         if (request.getServiceName() != null) {
             service.setServiceName(request.getServiceName());
         }
@@ -510,17 +347,13 @@ public class VendorService {
         if (request.getEstimatedDuration() != null) {
             service.setDurationMinutes(request.getEstimatedDuration());
         }
-        if (request.getIsAvailable() != null) {
-            // SECURITY: Only allow toggling availability if service is APPROVED
-            if (service.getApprovalStatus() != com.bookkaro.model.Service.ApprovalStatus.APPROVED) {
-                throw new BadRequestException("Cannot change availability: Service must be approved by admin first");
-            }
-            service.setIsAvailable(request.getIsAvailable());
+        // The edit form always sends this flag, so only an actual change needs approval
+        if (request.getIsAvailable() != null && !request.getIsAvailable().equals(service.getIsAvailable())) {
+            setAvailability(service, request.getIsAvailable());
         }
-        
+
         service = serviceRepository.save(service);
-        
-        // Audit log for service update
+
         Map<String, Object> auditData = new HashMap<>();
         auditData.put("serviceId", serviceId);
         auditData.put("serviceName", service.getServiceName());
@@ -528,76 +361,83 @@ public class VendorService {
         if (request.getPrice() != null) auditData.put("updatedPrice", request.getPrice());
         if (request.getIsAvailable() != null) auditData.put("updatedAvailability", request.getIsAvailable());
         auditLogService.log("SERVICE", serviceId, "UPDATE", userId, auditData);
-        
-        return service;
+
+        return ServiceDto.fromEntity(service);
     }
 
     /**
-     * Delete service
+     * Soft delete: past bookings and reviews keep pointing at the service
      */
     @Transactional
     public void deleteService(Long userId, Long serviceId) {
-        Vendor vendor = getVendorByUserId(userId);
-        com.bookkaro.model.Service service = serviceRepository.findById(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
-        
-        // Verify service has vendor assigned
-        if (service.getVendor() == null) {
-            throw new RuntimeException("Service has no vendor assigned");
+        Vendor vendor = requireActiveVendor(userId);
+        com.bookkaro.model.Service service = requireOwnService(vendor, serviceId);
+
+        long active = bookingRepository.findByServiceIdIn(List.of(serviceId)).stream()
+            .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED ||
+                        b.getStatus() == Booking.BookingStatus.PENDING ||
+                        b.getStatus() == Booking.BookingStatus.IN_PROGRESS)
+            .count();
+        if (active > 0) {
+            throw new ConflictException("Cannot delete service with " + active + " active booking(s). Cancel bookings first.");
         }
-        
-        // Verify service belongs to vendor
-        if (!service.getVendor().getId().equals(vendor.getId())) {
-            throw new UnauthorizedException("Unauthorized: Service does not belong to you");
-        }
-        
-        // Check for active bookings using service ID
-        List<Booking> allBookings = bookingRepository.findByServiceIdIn(List.of(service.getId()));
-        List<Booking> activeBookings = allBookings.stream()
-            .filter(b -> b.getStatus() == Booking.BookingStatus.CONFIRMED || 
-                        b.getStatus() == Booking.BookingStatus.PENDING)
-            .collect(Collectors.toList());
-        
-        if (!activeBookings.isEmpty()) {
-            throw new ConflictException("Cannot delete service with " + activeBookings.size() + " active booking(s). Cancel bookings first.");
-        }
-        
-        // CASCADE: Remove service from all user carts before deletion
-        List<CartItem> cartItems = cartItemRepository.findAll().stream()
-            .filter(item -> item.getService().getId().equals(serviceId))
-            .collect(Collectors.toList());
-        if (!cartItems.isEmpty()) {
-            cartItemRepository.deleteAll(cartItems);
-        }
-        
-        // Audit log before deletion
+
+        int removedFromCarts = cartItemRepository.deleteByServiceId(serviceId);
+        service.setIsAvailable(false);
+        service.setDeletedAt(LocalDateTime.now());
+        serviceRepository.save(service);
+
         Map<String, Object> auditData = new HashMap<>();
         auditData.put("serviceName", service.getServiceName());
         auditData.put("price", service.getPrice());
         auditData.put("city", service.getCity());
-        auditData.put("removedFromCarts", cartItems.size());
+        auditData.put("removedFromCarts", removedFromCarts);
         auditLogService.log("SERVICE", serviceId, "DELETE", userId, auditData);
-        
-        serviceRepository.delete(service);
     }
 
     /**
      * Toggle service availability
      */
     @Transactional
-    public com.bookkaro.model.Service toggleServiceAvailability(Long userId, Long serviceId) {
-        Vendor vendor = getVendorByUserId(userId);
+    public ServiceDto toggleServiceAvailability(Long userId, Long serviceId) {
+        Vendor vendor = requireActiveVendor(userId);
+        com.bookkaro.model.Service service = requireOwnService(vendor, serviceId);
+        setAvailability(service, !service.getIsAvailable());
+        return ServiceDto.fromEntity(serviceRepository.save(service));
+    }
+
+    private void setAvailability(com.bookkaro.model.Service service, boolean available) {
+        if (available && service.getApprovalStatus() != com.bookkaro.model.Service.ApprovalStatus.APPROVED) {
+            throw new BadRequestException("Cannot change availability: Service must be approved by admin first");
+        }
+        service.setIsAvailable(available);
+    }
+
+    private com.bookkaro.model.Service requireOwnService(Vendor vendor, Long serviceId) {
         com.bookkaro.model.Service service = serviceRepository.findById(serviceId)
-            .orElseThrow(() -> new RuntimeException("Service not found"));
-        
-        // Verify service belongs to vendor
-        if (!service.getVendor().getId().equals(vendor.getId())) {
+            .filter(s -> s.getDeletedAt() == null)
+            .orElseThrow(() -> new ResourceNotFoundException("Service not found"));
+        if (service.getVendor() == null || !service.getVendor().getId().equals(vendor.getId())) {
             throw new UnauthorizedException("Unauthorized: Service does not belong to you");
         }
-        
-        service.setIsAvailable(!service.getIsAvailable());
-        return serviceRepository.save(service);
+        return service;
     }
+
+    private Category requireCategory(Long categoryId) {
+        return categoryRepository.findById(categoryId)
+            .orElseThrow(() -> new ResourceNotFoundException("Category not found"));
+    }
+
+    private void requireVendorCity(Vendor vendor, String city) {
+        if (city != null && vendor.getCity() != null && !city.equalsIgnoreCase(vendor.getCity())) {
+            throw new BadRequestException(String.format(
+                "Service city '%s' must match vendor city '%s'. Vendors can only create services in their own city.",
+                city, vendor.getCity()
+            ));
+        }
+    }
+
+    // ---------------------------------------------------------------- reviews
 
     /**
      * Get all reviews for vendor's services
@@ -605,53 +445,132 @@ public class VendorService {
      */
     public List<Map<String, Object>> getVendorReviews(Long userId) {
         Vendor vendor = getVendorByUserId(userId);
-        
-        // Get all services for this vendor
-        List<com.bookkaro.model.Service> vendorServices = serviceRepository.findByVendorId(vendor.getId());
-        
-        // Get all reviews for these services
-        List<Review> allReviews = new ArrayList<>();
-        for (com.bookkaro.model.Service service : vendorServices) {
-            List<Review> serviceReviews = reviewRepository.findByServiceOrderByCreatedAtDesc(service);
-            allReviews.addAll(serviceReviews);
-        }
-        
-        // Sort all reviews by created date (newest first)
-        allReviews.sort((r1, r2) -> r2.getCreatedAt().compareTo(r1.getCreatedAt()));
-        
-        // Convert to DTOs
-        return allReviews.stream().map(review -> {
-            Map<String, Object> dto = new HashMap<>();
-            dto.put("id", review.getId());
-            dto.put("rating", review.getRating());
-            dto.put("comment", review.getComment());
-            dto.put("createdAt", review.getCreatedAt());
-            dto.put("userName", review.getUser().getFirstName() + " " + review.getUser().getLastName());
-            dto.put("serviceName", review.getService().getServiceName());
-            dto.put("serviceId", review.getService().getId());
-            return dto;
-        }).collect(Collectors.toList());
+        return reviewRepository.findByVendorIdWithDetails(vendor.getId()).stream()
+            .map(this::reviewToMap)
+            .collect(Collectors.toList());
     }
 
-    /**
-     * Get vendor availabilities
-     * Returns actual availability slots from database
-     */
-    public List<Object> getVendorAvailabilities(Long userId) {
+    @Transactional
+    public Map<String, Object> replyToReview(Long userId, Long reviewId, String response) {
+        Vendor vendor = requireActiveVendor(userId);
+        if (response == null || response.isBlank() || response.length() > 1000) {
+            throw new BadRequestException("Response must be 1 to 1000 characters");
+        }
+        Review review = reviewRepository.findById(reviewId)
+            .orElseThrow(() -> new ResourceNotFoundException("Review not found"));
+        if (!review.getVendor().getId().equals(vendor.getId())) {
+            throw new UnauthorizedException("This review is not about your service");
+        }
+        review.setVendorResponse(response.trim());
+        review.setResponseAt(LocalDateTime.now());
+        return reviewToMap(reviewRepository.save(review));
+    }
+
+    /** Recalculate a vendor's rating from its reviews. Call after a review is added, changed or removed. */
+    @Transactional
+    public void refreshRating(Long vendorId) {
+        Vendor vendor = vendorRepository.findById(vendorId)
+            .orElseThrow(() -> new ResourceNotFoundException("Vendor not found"));
+        Object[] row = reviewRepository.ratingSummaryByVendorId(vendorId).get(0);
+        double average = row[0] != null ? ((Number) row[0]).doubleValue() : 0.0;
+        vendor.setAverageRating(BigDecimal.valueOf(average).setScale(2, RoundingMode.HALF_UP));
+        vendor.setTotalReviews(((Number) row[1]).intValue());
+        vendorRepository.save(vendor);
+    }
+
+    private Map<String, Object> reviewToMap(Review review) {
+        Map<String, Object> dto = new HashMap<>();
+        dto.put("id", review.getId());
+        dto.put("rating", review.getRating());
+        dto.put("comment", review.getComment());
+        dto.put("createdAt", review.getCreatedAt());
+        dto.put("userName", review.getUser().getFirstName() + " " + review.getUser().getLastName());
+        dto.put("serviceName", review.getService().getServiceName());
+        dto.put("serviceId", review.getService().getId());
+        dto.put("vendorResponse", review.getVendorResponse());
+        dto.put("responseAt", review.getResponseAt());
+        return dto;
+    }
+
+    // ---------------------------------------------------------------- availability
+
+    /** The vendor's weekly slots */
+    public List<VendorAvailabilityDto> getVendorAvailabilities(Long userId) {
         Vendor vendor = getVendorByUserId(userId);
-        return availabilityRepository.findByVendorId(vendor.getId())
-                .stream()
-                .map(availability -> {
-                    Map<String, Object> dto = new HashMap<>();
-                    dto.put("id", availability.getId());
-                    dto.put("dayOfWeek", availability.getDayOfWeek());
-                    dto.put("startTime", availability.getStartTime());
-                    dto.put("endTime", availability.getEndTime());
-                    dto.put("isRecurring", availability.getIsRecurring());
-                    dto.put("startTs", availability.getStartTs());
-                    dto.put("endTs", availability.getEndTs());
-                    return dto;
-                })
+        return availabilityRepository.findByVendorIdAndIsRecurringTrue(vendor.getId()).stream()
+                .filter(a -> a.getDayOfWeek() != null && a.getStartTime() != null && a.getEndTime() != null)
+                .map(this::availabilityToDto)
                 .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public VendorAvailabilityDto createAvailability(Long userId, VendorAvailabilityDto request) {
+        Vendor vendor = requireActiveVendor(userId);
+        VendorAvailability availability = VendorAvailability.builder()
+                .vendor(vendor)
+                .createdBy(userId)
+                .build();
+        return saveAvailability(userId, availability, request);
+    }
+
+    @Transactional
+    public VendorAvailabilityDto updateAvailability(Long userId, Long id, VendorAvailabilityDto request) {
+        Vendor vendor = requireActiveVendor(userId);
+        return saveAvailability(userId, requireOwnAvailability(vendor, id), request);
+    }
+
+    @Transactional
+    public void deleteAvailability(Long userId, Long id) {
+        Vendor vendor = requireActiveVendor(userId);
+        availabilityRepository.delete(requireOwnAvailability(vendor, id));
+    }
+
+    private VendorAvailability requireOwnAvailability(Vendor vendor, Long id) {
+        VendorAvailability availability = availabilityRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Availability slot not found"));
+        if (!availability.getVendor().getId().equals(vendor.getId())) {
+            throw new UnauthorizedException("Unauthorized: Availability does not belong to you");
+        }
+        return availability;
+    }
+
+    private VendorAvailabilityDto saveAvailability(Long userId, VendorAvailability availability,
+                                                   VendorAvailabilityDto request) {
+        short day = (short) (DayOfWeek.valueOf(request.getDayOfWeek()).getValue() % 7); // 0=Sunday
+        LocalTime start = LocalTime.parse(request.getStartTime());
+        LocalTime end = LocalTime.parse(request.getEndTime());
+        if (java.time.Duration.between(start, end).toMinutes() < 30) {
+            throw new BadRequestException("End time must be at least 30 minutes after start time");
+        }
+        boolean available = request.getIsAvailable() == null || request.getIsAvailable();
+
+        boolean overlaps = available && availabilityRepository
+                .findRecurringAvailabilitiesByDay(availability.getVendor().getId(), day).stream()
+                .filter(a -> !a.getId().equals(availability.getId()) && Boolean.TRUE.equals(a.getIsAvailable()))
+                .filter(a -> a.getStartTime() != null && a.getEndTime() != null)
+                .anyMatch(a -> start.isBefore(a.getEndTime()) && end.isAfter(a.getStartTime()));
+        if (overlaps) {
+            throw new ConflictException("This slot overlaps another slot on the same day");
+        }
+
+        availability.setDayOfWeek(day);
+        availability.setStartTime(start);
+        availability.setEndTime(end);
+        availability.setIsAvailable(available);
+        availability.setIsRecurring(true);
+        availability.setSpecialNote(request.getSpecialNote());
+        availability.setUpdatedBy(userId);
+        return availabilityToDto(availabilityRepository.save(availability));
+    }
+
+    private VendorAvailabilityDto availabilityToDto(VendorAvailability a) {
+        return VendorAvailabilityDto.builder()
+                .id(a.getId())
+                .dayOfWeek(DayOfWeek.of(a.getDayOfWeek() == 0 ? 7 : a.getDayOfWeek()).name())
+                .startTime(a.getStartTime().format(TIME_FORMAT))
+                .endTime(a.getEndTime().format(TIME_FORMAT))
+                .isAvailable(a.getIsAvailable())
+                .specialNote(a.getSpecialNote())
+                .build();
     }
 }

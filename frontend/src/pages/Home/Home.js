@@ -1,16 +1,13 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useModal } from '../../components/Modal/Modal';
+import { Banners } from '../../components/SiteContent/SiteContent';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import './Home.css';
 
 const Home = () => {
-  const { isAuthenticated, user, loading } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
-  const { info } = useModal();
-  const noticeShownRef = useRef(false);
-
   useEffect(() => {
     // Redirect admin and vendor to their dashboards immediately
     if (isAuthenticated && user?.role) {
@@ -22,35 +19,6 @@ const Home = () => {
       // USER role stays on home page
     }
   }, [isAuthenticated, user, navigate]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    if (loading) return; // Wait until auth state is known
-
-    console.log('Home useEffect 2 running - checking modal conditions');
-
-    // Skip the notice if the user is authenticated
-    if (isAuthenticated) {
-      console.log('Skipping modal for authenticated user');
-      return;
-    }
-
-    if (noticeShownRef.current) {
-      console.log('Modal already shown');
-      return;
-    }
-
-    noticeShownRef.current = true;
-
-    info(
-      'The backend is hosted on a free tier and may take 60 seconds or more to restart after inactivity. Thanks for your patience while the service wakes up.',
-      {
-        title: 'Heads up',
-        confirmText: 'Got it',
-        autoDismiss: false,
-      }
-    );
-  }, [isAuthenticated, user?.role]);
 
   // Don't render home page if user is admin or vendor (they'll be redirected)
   if (isAuthenticated && user?.role && (user.role === 'ADMIN' || user.role === 'VENDOR')) {
@@ -67,7 +35,7 @@ const Home = () => {
             </h1>
             <p className="hero-subtitle">
               Your trusted marketplace for professional services.
-              Connect with skilled providers and book instantly.
+              Find service providers and book online.
             </p>
             <div className="hero-actions">
               {isAuthenticated ? (
@@ -89,11 +57,7 @@ const Home = () => {
         </div>
       </section>
 
-      <div className="scrolling-banner">
-        <div className="banner-text">
-          Backend running on free tier • may take 60+ seconds to restart after inactivity • Backend running on free tier • may take 60+ seconds to restart after inactivity •
-        </div>
-      </div>
+      <Banners position="HOME_TOP" />
 
       <section className="features-section">
         <div className="container">
@@ -110,32 +74,34 @@ const Home = () => {
               <div className="feature-icon-box">
                 <span className="icon-star"></span>
               </div>
-              <h3>Verified Reviews</h3>
-              <p>Read authentic reviews from real customers</p>
+              <h3>Customer Reviews</h3>
+              <p>Read ratings and reviews left by customers</p>
             </div>
             <div className="feature-card fade-in">
               <div className="feature-icon-box">
                 <span className="icon-calendar"></span>
               </div>
-              <h3>Instant Booking</h3>
-              <p>Book services instantly with flexible scheduling</p>
+              <h3>Easy Booking</h3>
+              <p>Choose a date and time that suits you</p>
             </div>
             <div className="feature-card fade-in">
               <div className="feature-icon-box">
                 <span className="icon-lock"></span>
               </div>
-              <h3>Secure Platform</h3>
-              <p>Your data and payments are always protected</p>
+              <h3>Your Account</h3>
+              <p>Manage your bookings, addresses and favorites in one place</p>
             </div>
           </div>
         </div>
       </section>
 
+      <Banners position="HOME_MIDDLE" />
+
       <section className="cta-section">
         <div className="container">
           <div className="cta-content">
             <h2>Ready to Get Started?</h2>
-            <p>Join thousands of satisfied customers on BOOK-KARO today!</p>
+            <p>Create an account and book your first service.</p>
             {!isAuthenticated && (
               <Link to="/register" className="btn-hero-primary">
                 Create Free Account
@@ -144,6 +110,8 @@ const Home = () => {
           </div>
         </div>
       </section>
+
+      <Banners position="HOME_BOTTOM" />
     </div>
   );
 };

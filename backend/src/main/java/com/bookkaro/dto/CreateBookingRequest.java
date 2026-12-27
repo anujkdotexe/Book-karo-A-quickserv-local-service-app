@@ -1,7 +1,6 @@
 package com.bookkaro.dto;
 
 import com.bookkaro.validation.NoHtml;
-import com.bookkaro.validation.NoSqlInjection;
 import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,7 +32,6 @@ public class CreateBookingRequest {
     
     @Size(max = 500, message = "Notes cannot exceed 500 characters")
     @NoHtml(message = "Notes contains invalid HTML/script tags")
-    @NoSqlInjection(message = "Notes contains potentially dangerous characters")
     private String notes;
     
     // Optional coupon code for discount

@@ -30,9 +30,6 @@ public class MockPaymentGateway {
         Map<String, Object> response = new HashMap<>();
         
         try {
-            // Simulate processing delay
-            Thread.sleep(1000 + random.nextInt(2000)); // 1-3 seconds
-            
             // 90% success rate for simulation
             boolean success = random.nextInt(10) < 9;
             

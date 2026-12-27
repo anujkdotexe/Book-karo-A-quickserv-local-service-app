@@ -1,5 +1,6 @@
 package com.bookkaro.service;
 
+import com.bookkaro.exception.BadRequestException;
 import com.bookkaro.model.Coupon;
 import com.bookkaro.model.CouponUsage;
 import com.bookkaro.repository.CouponRepository;
@@ -29,7 +30,7 @@ public class CouponService {
     }
 
     public List<Coupon> getActiveCoupons() {
-        return couponRepository.findActiveCoupons(LocalDateTime.now());
+        return couponRepository.findActiveCoupons(AppTime.now());
     }
 
     public Optional<Coupon> getCouponById(Long id) {
@@ -57,16 +58,12 @@ public class CouponService {
         }
 
         // Validate coupon date range
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = AppTime.now();
         if (coupon.getStartsAt() != null && now.isBefore(coupon.getStartsAt())) {
             return CouponValidationResult.invalid("Coupon is not yet active");
         }
         if (coupon.getEndsAt() != null && now.isAfter(coupon.getEndsAt())) {
             return CouponValidationResult.invalid("Coupon has expired");
-        }
-
-        if (!coupon.isValid()) {
-            return CouponValidationResult.invalid("Coupon is expired");
         }
 
         if (coupon.getMinOrderValue() != null && orderValue.compareTo(coupon.getMinOrderValue()) < 0) {
@@ -113,16 +110,18 @@ public class CouponService {
             discount = coupon.getMaxDiscountAmount();
         }
 
-        // Discount cannot exceed order value
-        if (discount.compareTo(orderValue) > 0) {
-            discount = orderValue;
-        }
+        // Discount stays between zero and the order value
+        discount = discount.min(orderValue).max(BigDecimal.ZERO);
 
         return discount.setScale(2, RoundingMode.HALF_UP);
     }
 
     @Transactional
     public Coupon createCoupon(Coupon coupon) {
+        if (coupon.getIsActive() == null) {
+            coupon.setIsActive(true);
+        }
+        validateValues(coupon);
         if (couponRepository.existsByCode(coupon.getCode())) {
             throw new IllegalArgumentException("Coupon with code " + coupon.getCode() + " already exists");
         }
@@ -139,6 +138,7 @@ public class CouponService {
             throw new IllegalArgumentException("Coupon with code " + couponDetails.getCode() + " already exists");
         }
 
+        validateValues(couponDetails);
         coupon.setCode(couponDetails.getCode());
         coupon.setDescription(couponDetails.getDescription());
         coupon.setDiscountType(couponDetails.getDiscountType());
@@ -149,7 +149,9 @@ public class CouponService {
         coupon.setEndsAt(couponDetails.getEndsAt());
         coupon.setUsageLimit(couponDetails.getUsageLimit());
         coupon.setPerUserLimit(couponDetails.getPerUserLimit());
-        coupon.setIsActive(couponDetails.getIsActive());
+        if (couponDetails.getIsActive() != null) {
+            coupon.setIsActive(couponDetails.getIsActive());
+        }
 
         return couponRepository.save(coupon);
     }
@@ -170,6 +172,42 @@ public class CouponService {
                 .orElseThrow(() -> new RuntimeException("Coupon not found with id: " + id));
         coupon.setIsActive(!coupon.getIsActive());
         return couponRepository.save(coupon);
+    }
+
+    private void validateValues(Coupon coupon) {
+        if (coupon.getCode() == null || coupon.getCode().isBlank()) {
+            throw new BadRequestException("Coupon code is required");
+        }
+        if (coupon.getDiscountType() == null) {
+            throw new BadRequestException("Discount type is required");
+        }
+        if (coupon.getDiscountValue() == null || coupon.getDiscountValue().signum() <= 0) {
+            throw new BadRequestException("Discount value must be greater than 0");
+        }
+        if (coupon.getDiscountType() == Coupon.DiscountType.PERCENTAGE
+                && coupon.getDiscountValue().compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new BadRequestException("Percentage discount cannot exceed 100");
+        }
+        if (coupon.getMinOrderValue() != null && coupon.getMinOrderValue().signum() < 0) {
+            throw new BadRequestException("Minimum order value cannot be negative");
+        }
+        if (coupon.getMaxDiscountAmount() != null && coupon.getMaxDiscountAmount().signum() <= 0) {
+            throw new BadRequestException("Maximum discount must be greater than 0");
+        }
+        if (coupon.getStartsAt() != null && coupon.getEndsAt() != null
+                && !coupon.getEndsAt().isAfter(coupon.getStartsAt())) {
+            throw new BadRequestException("Coupon must end after it starts");
+        }
+        if ((coupon.getUsageLimit() != null && coupon.getUsageLimit() < 1)
+                || (coupon.getPerUserLimit() != null && coupon.getPerUserLimit() < 1)) {
+            throw new BadRequestException("Usage limits must be at least 1, or empty for no limit");
+        }
+    }
+
+    /** Give the coupon use back when its booking is cancelled */
+    @Transactional
+    public void releaseUsage(Long bookingId) {
+        couponUsageRepository.deleteByBookingId(bookingId);
     }
 
     /**
@@ -234,7 +272,8 @@ public class CouponService {
             return Map.of(
                 "valid", valid,
                 "message", message,
-                "discountAmount", discountAmount
+                "discountAmount", discountAmount,
+                "code", coupon != null ? coupon.getCode() : ""
             );
         }
     }

@@ -122,7 +122,8 @@
   font-size: 14px;
 }
 
-.form-group input {
+.form-group input,
+.form-group select {
   width: 100%;
   padding: 14px;
   border: 1px solid #d1d9e6;

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { vendorAPI } from '../../services/vendorAPI';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import Pager from '../../components/Pager/Pager';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import { useModal } from '../../components/Modal/Modal';
 import './VendorBookings.css';
@@ -12,6 +13,8 @@ const VendorBookings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState(location.state?.filter || 'ALL');
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
   const [statusCounts, setStatusCounts] = useState({
     ALL: 0,
     PENDING: 0,
@@ -23,18 +26,10 @@ const VendorBookings = () => {
 
   const loadStatusCounts = useCallback(async () => {
     try {
-      const statuses = ['ALL', 'PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED'];
-      const counts = {};
-      
-      for (const status of statuses) {
-        const statusFilter = status === 'ALL' ? null : status;
-        const data = await vendorAPI.getBookings(statusFilter);
-        counts[status] = data.totalElements || 0;
-      }
-      
-      setStatusCounts(counts);
+      const counts = await vendorAPI.getBookingCounts();
+      setStatusCounts(prev => ({ ...prev, ...counts }));
     } catch (err) {
-      console.error('Failed to load status counts:', err);
+      // Counts are decoration; the list reports its own errors
     }
   }, []);
 
@@ -43,15 +38,16 @@ const VendorBookings = () => {
       setLoading(true);
       setError(null);
       const statusFilter = filter === 'ALL' ? null : filter;
-      const data = await vendorAPI.getBookings(statusFilter);
+      const data = await vendorAPI.getBookings(statusFilter, page, 10);
       setBookings(data.content || []);
+      setTotalPages(data.totalPages || 0);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load bookings. Please try again.');
       setBookings([]);
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, [filter, page]);
 
   useEffect(() => {
     loadBookings();
@@ -61,6 +57,7 @@ const VendorBookings = () => {
   useEffect(() => {
     if (location.state?.filter) {
       setFilter(location.state.filter);
+      setPage(0);
     }
   }, [location.state]);
 
@@ -136,31 +133,31 @@ const VendorBookings = () => {
       <div className="filter-tabs">
         <button 
           className={`filter-tab ${filter === 'ALL' ? 'active' : ''}`}
-          onClick={() => setFilter('ALL')}
+          onClick={() => { setFilter('ALL'); setPage(0); }}
         >
           All Bookings ({statusCounts.ALL})
         </button>
         <button 
           className={`filter-tab ${filter === 'PENDING' ? 'active' : ''}`}
-          onClick={() => setFilter('PENDING')}
+          onClick={() => { setFilter('PENDING'); setPage(0); }}
         >
           Pending ({statusCounts.PENDING})
         </button>
         <button 
           className={`filter-tab ${filter === 'CONFIRMED' ? 'active' : ''}`}
-          onClick={() => setFilter('CONFIRMED')}
+          onClick={() => { setFilter('CONFIRMED'); setPage(0); }}
         >
           Confirmed ({statusCounts.CONFIRMED})
         </button>
         <button 
           className={`filter-tab ${filter === 'COMPLETED' ? 'active' : ''}`}
-          onClick={() => setFilter('COMPLETED')}
+          onClick={() => { setFilter('COMPLETED'); setPage(0); }}
         >
           Completed ({statusCounts.COMPLETED})
         </button>
         <button 
           className={`filter-tab ${filter === 'CANCELLED' ? 'active' : ''}`}
-          onClick={() => setFilter('CANCELLED')}
+          onClick={() => { setFilter('CANCELLED'); setPage(0); }}
         >
           Cancelled ({statusCounts.CANCELLED})
         </button>
@@ -203,7 +200,7 @@ const VendorBookings = () => {
                       <span className="booking-time">{booking.bookingTime}</span>
                     </div>
                   </td>
-                  <td className="booking-price">Rs.{booking.totalAmount?.toLocaleString() || '0'}</td>
+                  <td className="booking-price">Rs.{(booking.vendorAmount ?? booking.totalAmount)?.toLocaleString() || '0'}</td>
                   <td>
                     <span className={`status-badge ${getStatusColor(booking.status)}`}>
                       {booking.status}
@@ -246,6 +243,8 @@ const VendorBookings = () => {
           </table>
         </div>
       )}
+
+      <Pager page={page} totalPages={totalPages} onChange={setPage} />
     </div>
   );
 };
