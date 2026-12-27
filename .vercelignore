@@ -1,0 +1,5 @@
+IMPROVEMENTS.md
+backend
+**/node_modules
+frontend/build
+.env.local
