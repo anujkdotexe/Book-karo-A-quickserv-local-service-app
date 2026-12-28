@@ -5,6 +5,7 @@ import { useModal } from '../../components/Modal/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import './NotificationDetail.css';
 import { getNotificationIcon } from '../../utils/notifications';
+import { ArrowLeftIcon, Trash2Icon } from 'lucide-react';
 
 const NotificationDetail = () => {
   const { id } = useParams();
@@ -102,17 +103,11 @@ const NotificationDetail = () => {
     <div className="notification-detail-page">
       <div className="notification-detail-header">
         <button onClick={() => navigate('/notifications')} className="btn-back">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-          </svg>
+          <ArrowLeftIcon size={20} />
           Back to Notifications
         </button>
         <button onClick={handleDelete} className="btn-delete">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <polyline points="3 6 5 6 21 6"></polyline>
-            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-          </svg>
+          <Trash2Icon size={20} />
           Delete
         </button>
       </div>

@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
 import { BANNER_POSITIONS } from '../../components/SiteContent/SiteContent';
 import './AdminBanners.css';
+import { LinkIcon, PlusIcon, XIcon } from 'lucide-react';
 
 const AdminBanners = () => {
   const [banners, setBanners] = useState([]);
@@ -188,7 +189,7 @@ const AdminBanners = () => {
       <div className="banners-header">
         <h1>Ads Management</h1>
         <button className="btn-primary" onClick={openModal}>
-          + Create Ad
+          <PlusIcon size={16} /> Create Ad
         </button>
       </div>
 
@@ -239,7 +240,7 @@ const AdminBanners = () => {
                 </div>
                 {banner.linkUrl && (
                   <div className="banner-link">
-                    🔗 <a href={banner.linkUrl} target="_blank" rel="noopener noreferrer">
+                    <LinkIcon size={16} /> <a href={banner.linkUrl} target="_blank" rel="noopener noreferrer">
                       {banner.linkUrl}
                     </a>
                   </div>
@@ -277,7 +278,7 @@ const AdminBanners = () => {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editingBanner ? 'Edit Ad' : 'Create Ad'}</h2>
-              <button className="close-btn" onClick={closeModal}>×</button>
+              <button className="close-btn" onClick={closeModal} aria-label="Close"><XIcon size={20} /></button>
             </div>
             <form onSubmit={handleSubmit}>
               <div className="form-group">

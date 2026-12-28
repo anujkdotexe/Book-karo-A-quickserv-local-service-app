@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import './Forbidden.css';
+import { BanIcon } from 'lucide-react';
 
 /**
  * 403 Forbidden Page
@@ -13,11 +14,7 @@ const Forbidden = () => {
   return (
     <div className="forbidden-container">
       <div className="forbidden-content">
-        <svg width="160" height="160" viewBox="0 0 160 160" fill="none" className="forbidden-icon">
-          <circle cx="80" cy="80" r="70" stroke="#ef4444" strokeWidth="4" fill="none" />
-          <line x1="50" y1="50" x2="110" y2="110" stroke="#ef4444" strokeWidth="6" strokeLinecap="round" />
-          <line x1="110" y1="50" x2="50" y2="110" stroke="#ef4444" strokeWidth="6" strokeLinecap="round" />
-        </svg>
+        <BanIcon size={48} className="forbidden-icon" />
         
         <h1>403 - Access Forbidden</h1>
         <p className="forbidden-message">

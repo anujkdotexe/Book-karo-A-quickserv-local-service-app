@@ -9,7 +9,7 @@
 }
 
 .vendors-header h1 {
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   color: var(--text-primary);
   margin-bottom: var(--spacing-xs);
 }
@@ -18,33 +18,9 @@
   color: var(--text-secondary);
 }
 
-.tabs {
-  display: flex;
-  gap: var(--spacing-sm);
-  margin-bottom: var(--spacing-xl);
-}
 
-.tab {
-  padding: var(--spacing-md) var(--spacing-lg);
-  background: white;
-  border: 2px solid var(--border-color);
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
-  font-weight: 500;
-  cursor: pointer;
-  transition: all var(--transition-normal);
-}
 
-.tab:hover {
-  border-color: var(--royal-blue);
-  color: var(--royal-blue);
-}
 
-.tab.active {
-  background-color: var(--royal-blue);
-  color: white;
-  border-color: var(--royal-blue);
-}
 
 .vendors-grid {
   display: grid;
@@ -73,21 +49,21 @@
 }
 
 .vendor-header h3 {
-  font-size: 1.25rem;
+  font-size: var(--font-xl);
   color: var(--text-primary);
   margin-bottom: var(--spacing-xs);
 }
 
 .vendor-code {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .status-badge {
   padding: var(--spacing-xs) var(--spacing-md);
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
 }
 
@@ -97,7 +73,7 @@
 }
 
 .status-approved {
-  background-color: #d1fae5;
+  background-color: var(--success-light);
   color: #065f46;
 }
 
@@ -117,7 +93,7 @@
   gap: var(--spacing-sm);
   margin-bottom: var(--spacing-lg);
   padding: var(--spacing-md);
-  background-color: #f9fafb;
+  background-color: var(--gray-100);
   border-radius: var(--radius-md);
 }
 
@@ -129,7 +105,7 @@
 
 .detail-label {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .vendor-description {
@@ -153,7 +129,7 @@
 
 .rejection-reason p {
   color: #7f1d1d;
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .vendor-actions {
@@ -182,7 +158,7 @@
 
 .page-info {
   color: var(--text-secondary);
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
 }
 
 @media (max-width: 768px) {

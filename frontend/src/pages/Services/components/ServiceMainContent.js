@@ -1,4 +1,5 @@
 import React from 'react';
+import { CheckIcon, ShoppingCartIcon, StarIcon, ThumbsUpIcon, XIcon } from 'lucide-react';
 
 const ServiceMainContent = ({
   fetchReviews,
@@ -51,18 +52,12 @@ const ServiceMainContent = ({
             >
               {isInCart(parseInt(id)) ? (
                 <>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="20 6 9 17 4 12"></polyline>
-                  </svg>
+                  <CheckIcon size={20} />
                   In Cart
                 </>
               ) : (
                 <>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="9" cy="21" r="1"></circle>
-                    <circle cx="20" cy="21" r="1"></circle>
-                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                  </svg>
+                  <ShoppingCartIcon size={20} />
                   Add to Cart
                 </>
               )}
@@ -93,9 +88,7 @@ const ServiceMainContent = ({
                 <div className="rating-number">{service.averageRating ? parseFloat(service.averageRating).toFixed(1) : '0.0'}</div>
                 <div className="rating-stars-large">
                   {[1, 2, 3, 4, 5].map(star => (
-                    <svg key={star} width="24" height="24" viewBox="0 0 24 24" fill={star <= Math.round(service.averageRating || 0) ? '#2563eb' : '#e5e7eb'} stroke="none">
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                    </svg>
+                    <StarIcon size={24} key={star} fill={star <= Math.round(service.averageRating || 0) ? '#2563eb' : '#e5e7eb'} color="none" />
                   ))}
                 </div>
                 <div className="rating-count">{reviews.length} ratings</div>
@@ -133,7 +126,7 @@ const ServiceMainContent = ({
             <div className="review-filter-info">
               <span className="filter-badge">
                 Showing {reviewFilter}-star reviews
-                <button onClick={() => { setReviewFilter('ALL'); fetchReviews(null); }} className="clear-filter">✕</button>
+                <button onClick={() => { setReviewFilter('ALL'); fetchReviews(null); }} className="clear-filter" aria-label="Clear filter"><XIcon size={16} /></button>
               </span>
             </div>
           )}
@@ -164,9 +157,7 @@ const ServiceMainContent = ({
                     </div>
                     <div className="review-rating-stars">
                       {[1, 2, 3, 4, 5].map(star => (
-                        <svg key={star} width="16" height="16" viewBox="0 0 24 24" fill={star <= Math.round(review.rating || 0) ? '#2563eb' : '#e5e7eb'} stroke="none">
-                          <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                        </svg>
+                        <StarIcon size={16} key={star} fill={star <= Math.round(review.rating || 0) ? '#2563eb' : '#e5e7eb'} color="none" />
                       ))}
                       <span className="rating-text">{review.rating?.toFixed(1) || '0.0'} out of 5</span>
                     </div>
@@ -187,9 +178,7 @@ const ServiceMainContent = ({
                       className="helpful-btn"
                       onClick={() => handleHelpfulVote(review.id)}
                     >
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path>
-                      </svg>
+                      <ThumbsUpIcon size={16} />
                       Helpful ({helpfulReviews[review.id] || review.helpfulCount || 0})
                     </button>
                   </div>

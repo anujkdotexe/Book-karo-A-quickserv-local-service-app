@@ -12,7 +12,7 @@
 }
 
 .services-header h1 {
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   color: var(--text-primary);
   margin-bottom: var(--spacing-xs);
 }
@@ -48,7 +48,7 @@
 }
 
 .service-header h3 {
-  font-size: 1.25rem;
+  font-size: var(--font-xl);
   color: var(--text-primary);
   flex: 1;
 }
@@ -62,13 +62,13 @@
 .badge {
   padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
 }
 
 .badge.active {
-  background-color: #d1fae5;
+  background-color: var(--success-light);
   color: #065f46;
 }
 
@@ -104,7 +104,7 @@
   gap: var(--spacing-sm);
   margin-bottom: var(--spacing-lg);
   padding: var(--spacing-md);
-  background-color: #f9fafb;
+  background-color: var(--gray-100);
   border-radius: var(--radius-md);
 }
 
@@ -116,13 +116,13 @@
 
 .detail-label {
   color: var(--text-secondary);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .price {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--royal-blue);
-  font-size: 1.125rem;
+  font-size: var(--font-lg);
 }
 
 .service-actions {
@@ -133,17 +133,17 @@
 
 .btn-sm {
   padding: var(--spacing-xs) var(--spacing-md);
-  font-size: 0.875rem;
+  font-size: var(--font-sm);
 }
 
 .btn-danger {
-  background-color: #ef4444;
+  background-color: var(--danger-red);
   color: white;
   border: none;
 }
 
 .btn-danger:hover {
-  background-color: #dc2626;
+  background-color: var(--danger-dark);
 }
 
 .empty-state {
@@ -157,7 +157,7 @@
 .empty-state p {
   color: var(--text-secondary);
   margin-bottom: var(--spacing-lg);
-  font-size: 1.125rem;
+  font-size: var(--font-lg);
 }
 
 .modal-overlay {
@@ -189,18 +189,18 @@
   justify-content: space-between;
   align-items: center;
   padding: var(--spacing-xl);
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .modal-header h2 {
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   color: var(--text-primary);
 }
 
 .close-btn {
   background: none;
   border: none;
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   color: var(--text-secondary);
   cursor: pointer;
   padding: 0;
@@ -214,7 +214,7 @@
 }
 
 .close-btn:hover {
-  background-color: #f3f4f6;
+  background-color: var(--light-gray);
   color: var(--text-primary);
 }
 
@@ -230,7 +230,7 @@
   display: block;
   margin-bottom: var(--spacing-sm);
   color: var(--text-primary);
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
 }
 
 .form-group input,
@@ -238,9 +238,9 @@
 .form-group select {
   width: 100%;
   padding: var(--spacing-md);
-  border: 1px solid var(--border-color);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: var(--font-base);
   transition: all var(--transition-normal);
 }
 
@@ -249,7 +249,7 @@
 .form-group select:focus {
   outline: none;
   border-color: var(--royal-blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 .form-row {
@@ -275,7 +275,7 @@
   gap: var(--spacing-md);
   justify-content: flex-end;
   padding-top: var(--spacing-lg);
-  border-top: 1px solid var(--border-color);
+  border-top: var(--border-width) solid var(--border-color);
 }
 
 @media (max-width: 768px) {

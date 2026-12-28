@@ -13,14 +13,14 @@
 
 .category-header h1 {
   color: var(--navy-blue);
-  font-size: 2.5rem;
+  font-size: var(--font-4xl);
   margin-bottom: var(--spacing-sm);
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 .category-header p {
   color: var(--text-secondary);
-  font-size: 1.2rem;
+  font-size: var(--font-xl);
 }
 
 /* Categories Grid */
@@ -35,20 +35,20 @@
   background: var(--white);
   border-radius: var(--radius-xl);
   padding: var(--spacing-xl);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 2px solid var(--border-color);
+  box-shadow: var(--shadow-md);
+  border: var(--border-width) solid var(--border-color);
   transition: all 0.3s ease;
   cursor: pointer;
 }
 
 .category-card:hover {
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
   transform: translateY(-2px);
   border-color: var(--royal-blue);
 }
 
 .category-card.expanded {
-  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
   border-color: var(--royal-blue);
 }
 
@@ -59,7 +59,8 @@
 }
 
 .category-icon {
-  font-size: 3rem;
+  color: var(--royal-blue);
+  font-size: var(--font-4xl);
   min-width: 60px;
   text-align: center;
 }
@@ -70,14 +71,14 @@
 
 .category-info h3 {
   color: var(--navy-blue);
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   margin-bottom: var(--spacing-xs);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .category-description {
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--font-base);
   margin-bottom: var(--spacing-sm);
   line-height: 1.5;
 }
@@ -88,8 +89,8 @@
   color: var(--white);
   padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-full);
-  font-size: 0.85rem;
-  font-weight: 500;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .expand-icon {
@@ -105,7 +106,7 @@
 .subcategories {
   margin-top: var(--spacing-lg);
   padding-top: var(--spacing-lg);
-  border-top: 2px solid var(--border-color);
+  border-top: var(--border-width) solid var(--border-color);
   display: flex;
   flex-direction: column;
   gap: var(--spacing-sm);
@@ -130,9 +131,9 @@
 }
 
 .subcategory-icon {
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   color: var(--royal-blue);
-  font-weight: bold;
+  font-weight: var(--weight-bold);
 }
 
 .subcategory-info {
@@ -141,14 +142,14 @@
 
 .subcategory-info h4 {
   color: var(--navy-blue);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   margin-bottom: 2px;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .subcategory-description {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   margin: 0;
 }
 
@@ -174,20 +175,20 @@
   padding: var(--spacing-3xl) var(--spacing-2xl);
   background: var(--white);
   border-radius: var(--radius-xl);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 2px solid var(--border-color);
+  box-shadow: var(--shadow-md);
+  border: var(--border-width) solid var(--border-color);
 }
 
 .browse-info h3 {
   color: var(--navy-blue);
-  font-size: 1.8rem;
+  font-size: var(--font-3xl);
   margin-bottom: var(--spacing-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .browse-info p {
   color: var(--text-secondary);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   margin-bottom: var(--spacing-xl);
 }
 
@@ -204,18 +205,18 @@
   padding: var(--spacing-3xl);
   background: var(--white);
   border-radius: var(--radius-xl);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
+  box-shadow: var(--shadow-md);
 }
 
 .error-container h2, .empty-state h2 {
   color: var(--navy-blue);
-  font-size: 1.8rem;
+  font-size: var(--font-3xl);
   margin-bottom: var(--spacing-md);
 }
 
 .error-container p, .empty-state p {
   color: var(--text-secondary);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   margin-bottom: var(--spacing-xl);
 }
 
@@ -228,7 +229,7 @@
 /* Responsive Design */
 @media (max-width: 768px) {
   .category-header h1 {
-    font-size: 2rem;
+    font-size: var(--font-3xl);
   }
 
   .categories-grid {
@@ -241,12 +242,12 @@
   }
 
   .category-icon {
-    font-size: 2.5rem;
+    font-size: var(--font-4xl);
     min-width: 50px;
   }
 
   .category-info h3 {
-    font-size: 1.25rem;
+    font-size: var(--font-xl);
   }
 
   .browse-actions {
@@ -264,11 +265,11 @@
   }
 
   .category-header h1 {
-    font-size: 1.75rem;
+    font-size: var(--font-3xl);
   }
 
   .category-header p {
-    font-size: 1rem;
+    font-size: var(--font-base);
   }
 
   .category-card {

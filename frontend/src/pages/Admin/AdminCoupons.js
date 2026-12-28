@@ -6,6 +6,7 @@ import './AdminCoupons.css';
 import CouponStats from './coupons/CouponStats';
 import CouponTable from './coupons/CouponTable';
 import CouponFormModal from './coupons/CouponFormModal';
+import { PlusIcon } from 'lucide-react';
 
 const AdminCoupons = () => {
   const [coupons, setCoupons] = useState([]);
@@ -245,7 +246,7 @@ const AdminCoupons = () => {
             <option value="scheduled">Scheduled</option>
           </select>
           <button className="btn-primary" onClick={() => { resetForm(); setShowModal(true); }}>
-            <i className="fas fa-plus"></i> Create New Coupon
+            <PlusIcon size={16} /> Create New Coupon
           </button>
         </div>
       </div>

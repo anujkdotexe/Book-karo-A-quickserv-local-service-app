@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import './Auth.css';
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -205,15 +206,9 @@ const Login = () => {
                   tabIndex="0"
                 >
                   {showPassword ? (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                      <line x1="1" y1="1" x2="23" y2="23" />
-                    </svg>
+                    <EyeOffIcon size={20} />
                   ) : (
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                      <circle cx="12" cy="12" r="3" />
-                    </svg>
+                    <EyeIcon size={20} />
                   )}
                 </button>
               </div>
@@ -225,7 +220,7 @@ const Login = () => {
             </div>
 
             <div className="form-group-row" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <label htmlFor="rememberMe" style={{ display: 'flex', alignItems: 'center', fontSize: '14px', color: '#374151', cursor: 'pointer', userSelect: 'none' }}>
+              <label htmlFor="rememberMe" style={{ display: 'flex', alignItems: 'center', fontSize: 'var(--font-sm)', color: '#374151', cursor: 'pointer', userSelect: 'none' }}>
                 <input 
                   type="checkbox" 
                   id="rememberMe" 
@@ -240,8 +235,8 @@ const Login = () => {
                 to="/forgot-password" 
                 className="forgot-password-link" 
                 style={{ 
-                  fontSize: '15px', 
-                  fontWeight: '600',
+                  fontSize: 'var(--font-base)', 
+                  fontWeight: 'var(--weight-semibold)',
                   color: 'var(--royal-blue)',
                   textDecoration: 'none',
                   transition: 'color 0.2s'
@@ -257,47 +252,47 @@ const Login = () => {
           </form>
 
           <details open style={{ marginTop: '24px', padding: '16px', background: '#f0f9ff', borderRadius: '12px', border: '2px solid #2563eb' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '14px', fontWeight: '700', color: '#1e3a8a', userSelect: 'none' }}>
+            <summary style={{ cursor: 'pointer', fontSize: 'var(--font-sm)', fontWeight: 'var(--weight-bold)', color: '#1e3a8a', userSelect: 'none' }}>
               Quick Login — Test Accounts
             </summary>
             <div style={{ marginTop: '14px', display: 'flex', gap: '8px', flexDirection: 'column' }}>
               <button
                 onClick={() => handleQuickLogin('user@bookkaro.com', 'Password@123')}
                 disabled={loading}
-                style={{ padding: '10px 14px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: '13px', fontWeight: '600', opacity: loading ? 0.6 : 1 }}
+                style={{ padding: '10px 14px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: 'var(--font-sm)', fontWeight: 'var(--weight-semibold)', opacity: loading ? 0.6 : 1 }}
               >
                 Login as User
               </button>
               <button
                 onClick={() => handleQuickLogin('admin@bookkaro.com', 'Password@123')}
                 disabled={loading}
-                style={{ padding: '10px 14px', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: '13px', fontWeight: '600', opacity: loading ? 0.6 : 1 }}
+                style={{ padding: '10px 14px', background: '#7c3aed', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: 'var(--font-sm)', fontWeight: 'var(--weight-semibold)', opacity: loading ? 0.6 : 1 }}
               >
                 Login as Admin
               </button>
               <button
                 onClick={() => handleQuickLogin('mumbai@bookkaro.com', 'Password@123')}
                 disabled={loading}
-                style={{ padding: '10px 14px', background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: '13px', fontWeight: '600', opacity: loading ? 0.6 : 1 }}
+                style={{ padding: '10px 14px', background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: 'var(--font-sm)', fontWeight: 'var(--weight-semibold)', opacity: loading ? 0.6 : 1 }}
               >
                 Login as Vendor (Mumbai)
               </button>
               <button
                 onClick={() => handleQuickLogin('pune@bookkaro.com', 'Password@123')}
                 disabled={loading}
-                style={{ padding: '10px 14px', background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: '13px', fontWeight: '600', opacity: loading ? 0.6 : 1 }}
+                style={{ padding: '10px 14px', background: '#059669', color: '#fff', border: 'none', borderRadius: '8px', cursor: loading ? 'not-allowed' : 'pointer', fontSize: 'var(--font-sm)', fontWeight: 'var(--weight-semibold)', opacity: loading ? 0.6 : 1 }}
               >
                 Login as Vendor (Pune)
               </button>
             </div>
-            <p style={{ marginTop: '10px', fontSize: '11px', color: '#6b7280', fontStyle: 'italic', marginBottom: 0 }}>
+            <p style={{ marginTop: '10px', fontSize: 'var(--font-xs)', color: '#6b7280', fontStyle: 'italic', marginBottom: 0 }}>
               All accounts use password: <strong>Password@123</strong>
             </p>
           </details>
 
-          <p className="auth-footer" style={{ textAlign: 'center', marginTop: '24px', fontSize: '14px', color: '#6b7280' }}>
+          <p className="auth-footer" style={{ textAlign: 'center', marginTop: '24px', fontSize: 'var(--font-sm)', color: '#6b7280' }}>
             Don't have an account?{' '}
-            <Link to="/register" className="auth-link" style={{ color: 'var(--royal-blue)', fontWeight: '600', textDecoration: 'none' }}>
+            <Link to="/register" className="auth-link" style={{ color: 'var(--royal-blue)', fontWeight: 'var(--weight-semibold)', textDecoration: 'none' }}>
               Create account
             </Link>
           </p>

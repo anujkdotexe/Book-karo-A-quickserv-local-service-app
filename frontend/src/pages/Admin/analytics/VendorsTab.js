@@ -1,4 +1,5 @@
 import React from 'react';
+import { CircleCheckBigIcon, CircleXIcon, HouseIcon, StarIcon } from 'lucide-react';
 
 // ============= VENDORS TAB =============
 const VendorsTab = ({ vendorAnalytics, formatNumber, formatCurrency }) => {
@@ -10,10 +11,7 @@ const VendorsTab = ({ vendorAnalytics, formatNumber, formatCurrency }) => {
       <div className="stats-grid">
         <div className="stat-card primary">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
+            <HouseIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Total Vendors</h2>
@@ -26,10 +24,7 @@ const VendorsTab = ({ vendorAnalytics, formatNumber, formatCurrency }) => {
 
         <div className="stat-card success">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
-            </svg>
+            <CircleCheckBigIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Active Vendors</h2>
@@ -42,14 +37,12 @@ const VendorsTab = ({ vendorAnalytics, formatNumber, formatCurrency }) => {
 
         <div className="stat-card purple">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
+            <StarIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Avg Rating</h2>
             <div>
-              <span className="stat-value">{(vendorAnalytics.averageVendorRating || 0).toFixed(1)} ★</span>
+              <span className="stat-value">{(vendorAnalytics.averageVendorRating || 0).toFixed(1)} <StarIcon size={16} fill="currentColor" className="rating-star" /></span>
               <span className="stat-label">Platform average</span>
             </div>
           </div>
@@ -57,11 +50,7 @@ const VendorsTab = ({ vendorAnalytics, formatNumber, formatCurrency }) => {
 
         <div className="stat-card danger">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <line x1="15" y1="9" x2="9" y2="15"></line>
-              <line x1="9" y1="9" x2="15" y2="15"></line>
-            </svg>
+            <CircleXIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Inactive Vendors</h2>

@@ -22,7 +22,7 @@
 
 .footer-title {
   font-size: 1.5em;
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--white);
   margin-bottom: var(--spacing-sm);
 }
@@ -35,7 +35,7 @@
 
 .footer-heading {
   font-size: 1.1em;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--white);
   margin-bottom: var(--spacing-sm);
 }
@@ -53,8 +53,8 @@
   transition: all var(--transition-fast);
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 0;
+  gap: var(--spacing-sm);
+  padding: var(--spacing-xs) 0;
 }
 
 .footer-links a svg {

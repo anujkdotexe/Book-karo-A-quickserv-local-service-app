@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useContactInfo } from '../../services/settingsAPI';
 import './TermsOfService.css';
+import { ArrowLeftIcon } from 'lucide-react';
 
 const PrivacyPolicy = () => {
   const contact = useContactInfo();
@@ -11,10 +12,7 @@ const PrivacyPolicy = () => {
       <div className="container">
         <div className="privacy-header">
           <Link to="/" className="back-link">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="19" y1="12" x2="5" y2="12"></line>
-              <polyline points="12 19 5 12 12 5"></polyline>
-            </svg>
+            <ArrowLeftIcon size={20} />
             Back to Home
           </Link>
           <h1>Privacy Policy</h1>

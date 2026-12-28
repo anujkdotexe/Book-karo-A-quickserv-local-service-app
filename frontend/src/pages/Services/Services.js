@@ -8,6 +8,7 @@ import { Banners } from '../../components/SiteContent/SiteContent';
 import './Services.css';
 import SearchFilters from './components/SearchFilters';
 import ServiceResults from './components/ServiceResults';
+import { CircleAlertIcon } from 'lucide-react';
 
 const EMPTY_FILTERS = {
   category: '',
@@ -449,11 +450,7 @@ const Services = () => {
 
         {error && (
           <div className="error-message-card" role="alert">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10" />
-              <line x1="12" y1="8" x2="12" y2="12" />
-              <line x1="12" y1="16" x2="12.01" y2="16" />
-            </svg>
+            <CircleAlertIcon size={48} />
             <h3>Unable to Load Services</h3>
             <p>{error}</p>
             <button onClick={fetchServices} className="btn btn-primary">

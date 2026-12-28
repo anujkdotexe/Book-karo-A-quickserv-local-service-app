@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import adminAPI from '../../services/adminAPI';
 import { useModal } from '../../components/Modal/Modal';
 import './AdminAuditLogs.css';
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpDownIcon, ArrowUpIcon, FileTextIcon } from 'lucide-react';
 
 const AdminAuditLogs = () => {
   const [logs, setLogs] = useState([]);
@@ -54,11 +55,11 @@ const AdminAuditLogs = () => {
 
   const getSortIcon = (column) => {
     if (sortBy !== column) {
-      return <span className="sort-icon">⇅</span>;
+      return <span className="sort-icon"><ArrowUpDownIcon size={16} /></span>;
     }
     return sortDir === 'DESC' 
-      ? <span className="sort-icon active">↓</span>
-      : <span className="sort-icon active">↑</span>;
+      ? <span className="sort-icon active"><ArrowDownIcon size={16} /></span>
+      : <span className="sort-icon active"><ArrowUpIcon size={16} /></span>;
   };
 
   const getActionColor = (action) => {
@@ -103,7 +104,7 @@ const AdminAuditLogs = () => {
             <div key={key} className="change-item">
               <strong>{key}:</strong>
               {oldVal !== null && <span className="old-value">{String(oldVal)}</span>}
-              {oldVal !== null && <span className="arrow">→</span>}
+              {oldVal !== null && <span className="arrow"><ArrowRightIcon size={16} /></span>}
               <span className="new-value">{String(newVal)}</span>
             </div>
           );
@@ -159,13 +160,7 @@ const AdminAuditLogs = () => {
         </div>
       ) : logs.length === 0 ? (
         <div className="empty-state">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
-          </svg>
+          <FileTextIcon size={48} />
           <h3>No Audit Logs Found</h3>
           <p>No activity has been logged for {filter === 'ALL' ? 'any entity' : filter} yet.</p>
         </div>

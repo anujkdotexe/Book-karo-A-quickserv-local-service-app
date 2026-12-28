@@ -1,7 +1,7 @@
 .breadcrumb-nav {
   background: transparent;
-  padding: 12px 0;
-  margin-bottom: 16px;
+  padding: var(--spacing-ms) 0;
+  margin-bottom: var(--spacing-md);
 }
 
 .breadcrumb {
@@ -11,8 +11,8 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  font-size: 0.9rem;
-  color: #6b7280;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
 }
 
 .breadcrumb-item {
@@ -22,10 +22,10 @@
 
 .breadcrumb-item:not(:last-child)::after {
   content: '›';
-  margin: 0 8px;
+  margin: 0 var(--spacing-sm);
   color: #9ca3af;
-  font-size: 1.2rem;
-  font-weight: 300;
+  font-size: var(--font-xl);
+  font-weight: var(--weight-regular);
 }
 
 .breadcrumb-item a {
@@ -33,24 +33,24 @@
   text-decoration: none;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--spacing-xs);
   transition: color 0.2s;
 }
 
 .breadcrumb-item a:hover {
-  color: var(--dark-blue);
+  color: var(--navy-blue);
   text-decoration: underline;
 }
 
 .breadcrumb-item a:focus-visible {
   outline: 2px solid var(--royal-blue);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .breadcrumb-item span {
   color: #374151;
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
 }
 
 .breadcrumb-item[aria-current="page"] span {
@@ -64,11 +64,11 @@
 /* Mobile responsiveness */
 @media (max-width: 640px) {
   .breadcrumb {
-    font-size: 0.85rem;
+    font-size: var(--font-sm);
   }
 
   .breadcrumb-item:not(:last-child)::after {
-    margin: 0 4px;
+    margin: 0 var(--spacing-xs);
   }
 
   .breadcrumb-item svg {

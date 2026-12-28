@@ -1,5 +1,6 @@
 import React from 'react';
 import { formatRupees } from '../../../services/cartQuote';
+import { InfoIcon, MapPinIcon, XIcon } from 'lucide-react';
 
 const OrderSummary = ({
   appliedCode,
@@ -32,7 +33,7 @@ const OrderSummary = ({
                   <div className="summary-service-name">{item.name}</div>
                   <div className="summary-service-meta">
                     <span className="summary-service-vendor">by {item.vendor?.businessName || item.vendor?.firstName || 'Vendor'}</span>
-                    <span className="summary-service-location">📍 {item.city}</span>
+                    <span className="summary-service-location"><MapPinIcon size={16} /> {item.city}</span>
                   </div>
                 </div>
                 <div className="summary-service-price">₹{item.price}</div>
@@ -61,7 +62,7 @@ const OrderSummary = ({
                   onClick={removeCoupon}
                   title="Remove coupon"
                 >
-                  ✕
+                  <XIcon size={16} aria-label="Remove coupon" />
                 </button>
               </span>
               <span className="summary-amount discount-amount">-{formatRupees(quote?.discountAmount)}</span>
@@ -126,11 +127,7 @@ const OrderSummary = ({
 
           <div className="checkout-info">
             <p>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="16" x2="12" y2="12"></line>
-                <line x1="12" y1="8" x2="12.01" y2="8"></line>
-              </svg>
+              <InfoIcon size={16} />
               Your bookings are confirmed as soon as checkout succeeds.
             </p>
           </div>

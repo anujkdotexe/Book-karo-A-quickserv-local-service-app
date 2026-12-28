@@ -5,7 +5,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 2rem;
+  padding: var(--spacing-xl);
 }
 
 .network-error-content {
@@ -14,48 +14,48 @@
 }
 
 .network-error-icon {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--spacing-lg);
   animation: shake 0.5s ease-in-out;
 }
 
 .network-error-content h2 {
-  color: #1f2937;
-  font-size: 1.75rem;
-  margin-bottom: 1rem;
+  color: var(--text-primary);
+  font-size: var(--font-3xl);
+  margin-bottom: var(--spacing-md);
 }
 
 .network-error-content p {
-  color: #6b7280;
-  font-size: 1.1rem;
+  color: var(--text-secondary);
+  font-size: var(--font-lg);
   line-height: 1.6;
-  margin-bottom: 2rem;
+  margin-bottom: var(--spacing-xl);
 }
 
 .network-error-actions {
   display: flex;
-  gap: 1rem;
+  gap: var(--spacing-md);
   justify-content: center;
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--spacing-lg);
 }
 
 .network-error-actions .btn {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--spacing-sm);
 }
 
 .offline-indicator {
-  margin-top: 1rem;
+  margin-top: var(--spacing-md);
 }
 
 .offline-badge {
   display: inline-block;
-  background: #fef2f2;
-  color: #dc2626;
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
-  font-weight: 600;
+  background: var(--danger-light);
+  color: var(--danger-dark);
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius-md);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
   border: 1px solid #fecaca;
 }
 

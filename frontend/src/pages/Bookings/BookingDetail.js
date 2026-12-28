@@ -6,6 +6,7 @@ import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import Breadcrumb from '../../components/Breadcrumb/Breadcrumb';
 import { formatRupees } from '../../services/cartQuote';
 import './BookingDetail.css';
+import { StarIcon } from 'lucide-react';
 
 const BookingDetail = () => {
   const { id } = useParams();
@@ -314,7 +315,7 @@ const BookingDetail = () => {
                                   marginRight: '4px'
                                 }}
                               >
-                                ⭐
+                                <StarIcon size={16} fill="currentColor" className="rating-star" />
                               </span>
                             ))}
                             <span style={{ fontSize: '0.9rem', marginLeft: '8px', color: '#666' }}>

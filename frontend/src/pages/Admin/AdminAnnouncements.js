@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { contentAPI } from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
 import './AdminAnnouncements.css';
+import { BellIcon, PlusIcon, XIcon } from 'lucide-react';
 
 const AdminAnnouncements = () => {
   const modal = useModal();
@@ -192,7 +193,7 @@ const AdminAnnouncements = () => {
       <div className="announcements-header">
         <h1>Announcements Management</h1>
         <button className="btn-primary" onClick={openModal}>
-          + Create Announcement
+          <PlusIcon size={16} /> Create Announcement
         </button>
       </div>
 
@@ -279,10 +280,7 @@ const AdminAnnouncements = () => {
                       onClick={() => handleResendNotifications(announcement)}
                       title="Resend notifications to target audience"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                      </svg>
+                      <BellIcon size={16} />
                       Resend
                     </button>
                     <button className="btn-delete" onClick={() => handleDelete(announcement.id)}>
@@ -301,7 +299,7 @@ const AdminAnnouncements = () => {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editingAnnouncement ? 'Edit Announcement' : 'Create Announcement'}</h2>
-              <button className="close-btn" onClick={closeModal}>×</button>
+              <button className="close-btn" onClick={closeModal} aria-label="Close"><XIcon size={20} /></button>
             </div>
             <form onSubmit={handleSubmit}>
               <div className="form-group">

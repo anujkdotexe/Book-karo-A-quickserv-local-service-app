@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
 import './AdminFAQs.css';
+import { PlusIcon, XIcon } from 'lucide-react';
 
 const AdminFAQs = () => {
   const [faqs, setFaqs] = useState([]);
@@ -175,7 +176,7 @@ const AdminFAQs = () => {
       <div className="faqs-header">
         <h1>FAQ Management</h1>
         <button className="btn-primary" onClick={openModal}>
-          + Create FAQ
+          <PlusIcon size={16} /> Create FAQ
         </button>
       </div>
 
@@ -261,7 +262,7 @@ const AdminFAQs = () => {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editingFAQ ? 'Edit FAQ' : 'Create FAQ'}</h2>
-              <button className="close-btn" onClick={closeModal}>×</button>
+              <button className="close-btn" onClick={closeModal} aria-label="Close"><XIcon size={20} /></button>
             </div>
             <form onSubmit={handleSubmit}>
               <div className="form-group">

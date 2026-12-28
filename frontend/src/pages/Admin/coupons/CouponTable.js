@@ -1,4 +1,5 @@
 import React from 'react';
+import { TicketIcon } from 'lucide-react';
 
 const CouponTable = ({
   currentPage,
@@ -133,7 +134,7 @@ const CouponTable = ({
 
       {filteredCoupons.length === 0 && !loading && (
         <div className="no-data">
-          <i className="fas fa-ticket-alt"></i>
+          <TicketIcon size={48} />
           <p>No coupons found</p>
           <button className="btn-primary" onClick={() => setShowModal(true)}>
             Create First Coupon

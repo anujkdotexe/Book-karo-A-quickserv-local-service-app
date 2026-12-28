@@ -1,4 +1,5 @@
 import React from 'react';
+import { ArrowDownIcon, ArrowUpIcon } from 'lucide-react';
 
 const SearchFilters = ({
   categories,
@@ -162,7 +163,7 @@ const SearchFilters = ({
           aria-label={`Sort by rating ${sortBy === 'averageRating' ? (sortDir === 'desc' ? 'descending' : 'ascending') : ''}`}
           aria-pressed={sortBy === 'averageRating'}
         >
-          Rating {sortBy === 'averageRating' && (sortDir === 'desc' ? '↓' : '↑')}
+          Rating {sortBy === 'averageRating' && (sortDir === 'desc' ? <ArrowDownIcon size={16} aria-label="descending" /> : <ArrowUpIcon size={16} aria-label="ascending" />)}
         </button>
         <button 
           className={`sort-btn ${sortBy === 'price' ? 'active' : ''}`}
@@ -170,7 +171,7 @@ const SearchFilters = ({
           aria-label={`Sort by price ${sortBy === 'price' ? (sortDir === 'desc' ? 'descending' : 'ascending') : ''}`}
           aria-pressed={sortBy === 'price'}
         >
-          Price {sortBy === 'price' && (sortDir === 'desc' ? '↓' : '↑')}
+          Price {sortBy === 'price' && (sortDir === 'desc' ? <ArrowDownIcon size={16} aria-label="descending" /> : <ArrowUpIcon size={16} aria-label="ascending" />)}
         </button>
         <button 
           className={`sort-btn ${sortBy === 'serviceName' ? 'active' : ''}`}
@@ -178,7 +179,7 @@ const SearchFilters = ({
           aria-label={`Sort by name ${sortBy === 'serviceName' ? (sortDir === 'desc' ? 'descending' : 'ascending') : ''}`}
           aria-pressed={sortBy === 'serviceName'}
         >
-          Name {sortBy === 'serviceName' && (sortDir === 'desc' ? '↓' : '↑')}
+          Name {sortBy === 'serviceName' && (sortDir === 'desc' ? <ArrowDownIcon size={16} aria-label="descending" /> : <ArrowUpIcon size={16} aria-label="ascending" />)}
         </button>
       </div>
     </div>

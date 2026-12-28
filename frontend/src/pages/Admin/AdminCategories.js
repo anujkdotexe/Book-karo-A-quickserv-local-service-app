@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
 import './AdminFAQs.css';
+import { PlusIcon, XIcon } from 'lucide-react';
 
 const EMPTY_FORM = { name: '', description: '', isActive: true };
 
@@ -106,7 +107,7 @@ const AdminCategories = () => {
       <div className="faqs-header">
         <h1>Service Categories</h1>
         <button className="btn-primary" onClick={() => openModal()}>
-          + Add Category
+          <PlusIcon size={16} /> Add Category
         </button>
       </div>
 
@@ -152,7 +153,7 @@ const AdminCategories = () => {
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editing ? 'Edit Category' : 'Add Category'}</h2>
-              <button type="button" className="close-btn" aria-label="Close" onClick={() => setShowModal(false)}>×</button>
+              <button type="button" className="close-btn" aria-label="Close" onClick={() => setShowModal(false)}><XIcon size={20} /></button>
             </div>
             <form onSubmit={handleSubmit}>
               <div className="form-group">

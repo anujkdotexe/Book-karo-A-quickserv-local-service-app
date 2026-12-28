@@ -21,7 +21,7 @@
   position: relative;
   width: 80px;
   height: 80px;
-  margin-bottom: 20px;
+  margin-bottom: var(--spacing-lg);
 }
 
 .bar {
@@ -29,11 +29,11 @@
   width: 8px;
   height: 20px;
   background: #60a5fa;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   left: 50%;
   top: 50%;
-  margin-left: -4px;
-  margin-top: -10px;
+  margin-left: calc(-1 * var(--spacing-xs));
+  margin-top: calc(-1 * var(--spacing-ms));
   transform-origin: 4px 40px;
   animation: fade 1.2s linear infinite;
 }
@@ -46,7 +46,7 @@
 .loading-message {
   margin-top: 0;
   color: #64748b;
-  font-size: 16px;
-  font-weight: 500;
+  font-size: var(--font-base);
+  font-weight: var(--weight-semibold);
   text-align: center;
 }

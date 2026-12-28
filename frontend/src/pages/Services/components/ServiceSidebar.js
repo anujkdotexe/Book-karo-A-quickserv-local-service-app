@@ -1,4 +1,5 @@
 import React from 'react';
+import { BadgeCheckIcon, StarIcon } from 'lucide-react';
 
 const ServiceSidebar = ({
   service,
@@ -27,10 +28,10 @@ const ServiceSidebar = ({
             <p><strong>Availability:</strong> {service.vendor.availability}</p>
           )}
           <div className="vendor-rating">
-            <span>{service.vendor?.averageRating || '0.0'} ⭐</span>
+            <span>{service.vendor?.averageRating || '0.0'} <StarIcon size={16} fill="currentColor" className="rating-star" /></span>
             <span>({service.vendor?.totalReviews || 0} reviews)</span>
             {service.vendor?.isVerified && (
-              <span className="verified-badge" title="Verified Vendor">✓ Verified</span>
+              <span className="verified-badge" title="Verified Vendor"><BadgeCheckIcon size={16} /> Verified</span>
             )}
           </div>
         </div>

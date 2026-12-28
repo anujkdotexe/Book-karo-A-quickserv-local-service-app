@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useMemo, useRef } from 'react';
 import './Modal.css';
+import { CircleCheckIcon, CirclePlusIcon, CircleXIcon, InfoIcon, RotateCwIcon, SquarePenIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 
 const ModalContext = createContext();
 
@@ -320,49 +321,27 @@ const ModalDialog = ({
     switch (type) {
       case 'success':
         return (
-          <svg className="modal-icon modal-icon-success" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M9 12l2 2 4-4" />
-          </svg>
+          <CircleCheckIcon size={48} className="modal-icon modal-icon-success" />
         );
       case 'error':
         return (
-          <svg className="modal-icon modal-icon-error" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="15" y1="9" x2="9" y2="15" />
-            <line x1="9" y1="9" x2="15" y2="15" />
-          </svg>
+          <CircleXIcon size={48} className="modal-icon modal-icon-error" />
         );
       case 'warning':
         return (
-          <svg className="modal-icon modal-icon-warning" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-            <line x1="12" y1="9" x2="12" y2="13" />
-            <line x1="12" y1="17" x2="12.01" y2="17" />
-          </svg>
+          <TriangleAlertIcon size={48} className="modal-icon modal-icon-warning" />
         );
       case 'confirm':
         return (
-          <svg className="modal-icon modal-icon-confirm" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <path d="M9 12h6" />
-            <path d="M12 9v6" />
-          </svg>
+          <CirclePlusIcon size={48} className="modal-icon modal-icon-confirm" />
         );
       case 'prompt':
         return (
-          <svg className="modal-icon modal-icon-prompt" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-          </svg>
+          <SquarePenIcon size={48} className="modal-icon modal-icon-prompt" />
         );
       default:
         return (
-          <svg className="modal-icon modal-icon-info" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="12" y1="16" x2="12" y2="12" />
-            <line x1="12" y1="8" x2="12.01" y2="8" />
-          </svg>
+          <InfoIcon size={48} className="modal-icon modal-icon-info" />
         );
     }
   };
@@ -388,11 +367,7 @@ const ModalDialog = ({
                 aria-label="Refresh"
                 title="Refresh"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <polyline points="23 4 23 10 17 10"></polyline>
-                  <polyline points="1 20 1 14 7 14"></polyline>
-                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10"></path>
-                </svg>
+                <RotateCwIcon size={20} />
               </button>
 
               <button
@@ -401,10 +376,7 @@ const ModalDialog = ({
                 aria-label="Close"
                 title="Close"
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
+                <XIcon size={20} />
               </button>
             </div>
           )}
@@ -438,11 +410,7 @@ const ModalDialog = ({
               )}
               {inputError && (
                 <div className="modal-input-error-message">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="15" y1="9" x2="9" y2="15" />
-                    <line x1="9" y1="9" x2="15" y2="15" />
-                  </svg>
+                  <CircleXIcon size={16} />
                   {inputError}
                 </div>
               )}

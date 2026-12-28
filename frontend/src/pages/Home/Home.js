@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { Banners } from '../../components/SiteContent/SiteContent';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import './Home.css';
+import { CalendarIcon, SearchIcon, StarIcon, UserIcon } from 'lucide-react';
 
 const Home = () => {
   const { isAuthenticated, user } = useAuth();
@@ -65,28 +66,28 @@ const Home = () => {
           <div className="features-grid">
             <div className="feature-card fade-in">
               <div className="feature-icon-box">
-                <span className="icon-search"></span>
+                <SearchIcon size={24} />
               </div>
               <h3>Easy Search</h3>
               <p>Find services by type and location with our powerful search</p>
             </div>
             <div className="feature-card fade-in">
               <div className="feature-icon-box">
-                <span className="icon-star"></span>
+                <StarIcon size={24} />
               </div>
               <h3>Customer Reviews</h3>
               <p>Read ratings and reviews left by customers</p>
             </div>
             <div className="feature-card fade-in">
               <div className="feature-icon-box">
-                <span className="icon-calendar"></span>
+                <CalendarIcon size={24} />
               </div>
               <h3>Easy Booking</h3>
               <p>Choose a date and time that suits you</p>
             </div>
             <div className="feature-card fade-in">
               <div className="feature-icon-box">
-                <span className="icon-lock"></span>
+                <UserIcon size={24} />
               </div>
               <h3>Your Account</h3>
               <p>Manage your bookings, addresses and favorites in one place</p>

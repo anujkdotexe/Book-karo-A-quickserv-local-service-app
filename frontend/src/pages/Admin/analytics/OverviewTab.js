@@ -1,5 +1,6 @@
 import React from 'react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
+import { CalendarIcon, CheckIcon, DollarSignIcon, HouseIcon, StarIcon, UsersIcon, WrenchIcon } from 'lucide-react';
 
 // ============= OVERVIEW TAB =============
 const OverviewTab = ({ 
@@ -12,12 +13,7 @@ const OverviewTab = ({
       <div className="stats-grid">
         <div className="stat-card primary">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-            </svg>
+            <UsersIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Total Users</h2>
@@ -30,10 +26,7 @@ const OverviewTab = ({
 
         <div className="stat-card danger">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-              <polyline points="9 22 9 12 15 12 15 22"></polyline>
-            </svg>
+            <HouseIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Active Vendors</h2>
@@ -46,9 +39,7 @@ const OverviewTab = ({
 
         <div className="stat-card info">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-            </svg>
+            <WrenchIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Total Services</h2>
@@ -61,12 +52,7 @@ const OverviewTab = ({
 
         <div className="stat-card success">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="16" y1="2" x2="16" y2="6"></line>
-              <line x1="8" y1="2" x2="8" y2="6"></line>
-              <line x1="3" y1="10" x2="21" y2="10"></line>
-            </svg>
+            <CalendarIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Total Bookings</h2>
@@ -79,10 +65,7 @@ const OverviewTab = ({
 
         <div className="stat-card warning">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <line x1="12" y1="1" x2="12" y2="23"></line>
-              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-            </svg>
+            <DollarSignIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Total Revenue</h2>
@@ -95,14 +78,12 @@ const OverviewTab = ({
 
         <div className="stat-card purple">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
+            <StarIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Avg Rating</h2>
             <div>
-              <span className="stat-value">{(customerExperience.averageRating || 0).toFixed(1)} ★</span>
+              <span className="stat-value">{(customerExperience.averageRating || 0).toFixed(1)} <StarIcon size={16} fill="currentColor" className="rating-star" /></span>
               <span className="stat-label">
                 Based on {(customerExperience.ratingDistribution?.fiveStar || 0) + 
                            (customerExperience.ratingDistribution?.fourStar || 0) + 
@@ -121,9 +102,7 @@ const OverviewTab = ({
         <div className="quick-stats-grid">
           <div className="stat-card green">
             <div className="stat-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="20 6 9 17 4 12"></polyline>
-              </svg>
+              <CheckIcon size={24} />
             </div>
             <div className="stat-info">
               <div className="stat-value">{bookingAnalytics.statusBreakdown?.completed || 0}</div>
@@ -136,10 +115,7 @@ const OverviewTab = ({
 
           <div className="stat-card orange">
             <div className="stat-icon">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="12" y1="1" x2="12" y2="23"></line>
-                <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
-              </svg>
+              <DollarSignIcon size={24} />
             </div>
             <div className="stat-info">
               <div className="stat-value">{formatCurrency(revenueAnalytics.platformCommission)}</div>
@@ -359,7 +335,7 @@ const OverviewTab = ({
                     <div className="item-stats">
                       <div className="stat-pill bookings">{formatNumber(service.totalBookings)} bookings</div>
                       <div className="stat-pill revenue">{formatCurrency(service.totalRevenue)}</div>
-                      <div className="stat-pill rating">★ {(service.averageRating || 0).toFixed(1)}</div>
+                      <div className="stat-pill rating"><StarIcon size={16} fill="currentColor" className="rating-star" /> {(service.averageRating || 0).toFixed(1)}</div>
                     </div>
                   </div>
                 ))}
@@ -389,7 +365,7 @@ const OverviewTab = ({
                     <div className="item-stats">
                       <div className="stat-pill revenue">{formatCurrency(vendor.totalRevenue)}</div>
                       <div className="stat-pill bookings">{formatNumber(vendor.totalBookings)} bookings</div>
-                      <div className="stat-pill rating">★ {(vendor.averageRating || 0).toFixed(1)}</div>
+                      <div className="stat-pill rating"><StarIcon size={16} fill="currentColor" className="rating-star" /> {(vendor.averageRating || 0).toFixed(1)}</div>
                     </div>
                   </div>
                 ))}

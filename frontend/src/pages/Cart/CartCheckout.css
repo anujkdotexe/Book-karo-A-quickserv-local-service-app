@@ -12,13 +12,13 @@
 
 .checkout-header h1 {
   color: var(--navy-blue);
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   margin-bottom: var(--spacing-sm);
 }
 
 .checkout-header p {
   color: var(--text-secondary);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
 }
 
 .checkout-content {
@@ -39,13 +39,13 @@
   background: var(--white);
   border-radius: var(--radius-xl);
   padding: var(--spacing-2xl);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 2px solid var(--border-color);
+  box-shadow: var(--shadow-md);
+  border: var(--border-width) solid var(--border-color);
 }
 
 .booking-form-card h2 {
   color: var(--navy-blue);
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   margin-bottom: var(--spacing-sm);
 }
 
@@ -61,12 +61,12 @@
 .form-group label {
   display: block;
   color: var(--navy-blue);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   margin-bottom: var(--spacing-sm);
 }
 
 .required {
-  color: #ef4444;
+  color: var(--danger-red);
 }
 
 .form-group input,
@@ -74,9 +74,9 @@
 .form-group select {
   width: 100%;
   padding: var(--spacing-md);
-  border: 2px solid var(--border-color);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: var(--font-base);
   transition: all var(--transition-fast);
 }
 
@@ -85,7 +85,7 @@
 .form-group select:focus {
   outline: none;
   border-color: var(--royal-blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 .form-group textarea {
@@ -96,7 +96,7 @@
 .character-count {
   display: block;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   margin-top: var(--spacing-xs);
   text-align: right;
 }
@@ -104,7 +104,7 @@
 .form-help {
   display: block;
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   margin-top: var(--spacing-xs);
 }
 
@@ -115,7 +115,7 @@
   text-decoration: underline;
   cursor: pointer;
   padding: 0;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .link-button:hover {
@@ -145,13 +145,13 @@
   background: var(--white);
   border-radius: var(--radius-xl);
   padding: var(--spacing-xl);
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 2px solid var(--border-color);
+  box-shadow: var(--shadow-md);
+  border: var(--border-width) solid var(--border-color);
 }
 
 .services-summary h3 {
   color: var(--navy-blue);
-  font-size: 1.25rem;
+  font-size: var(--font-xl);
   margin-bottom: var(--spacing-md);
 }
 
@@ -172,20 +172,20 @@
 
 .service-summary-item h4 {
   color: var(--navy-blue);
-  font-size: 1rem;
-  margin-bottom: 4px;
+  font-size: var(--font-base);
+  margin-bottom: var(--spacing-xs);
 }
 
 .service-summary-item p {
   color: var(--text-secondary);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   margin: 0;
 }
 
 .service-price {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--royal-blue);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   white-space: nowrap;
   margin-left: var(--spacing-md);
 }
@@ -200,15 +200,15 @@
   background: var(--white);
   border-radius: var(--radius-xl);
   padding: var(--spacing-2xl);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
   border: 2px solid var(--royal-blue);
 }
 
 .checkout-summary-card h2 {
   color: var(--navy-blue);
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   margin-bottom: var(--spacing-lg);
-  border-bottom: 2px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
   padding-bottom: var(--spacing-md);
 }
 
@@ -234,17 +234,17 @@
 }
 
 .summary-service-name {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--navy-blue);
   margin-bottom: var(--spacing-xs);
-  font-size: 1rem;
+  font-size: var(--font-base);
 }
 
 .summary-service-meta {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 0.85rem;
+  gap: var(--spacing-xs);
+  font-size: var(--font-sm);
   color: var(--text-secondary);
 }
 
@@ -257,9 +257,9 @@
 }
 
 .summary-service-price {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: var(--royal-blue);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   white-space: nowrap;
 }
 
@@ -272,25 +272,25 @@
 }
 
 .summary-amount {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--navy-blue);
 }
 
 .summary-discount {
-  color: var(--success-color, #10b981);
+  color: var(--success-green);
 }
 
 .discount-amount {
-  color: var(--success-color, #10b981);
+  color: var(--success-green);
 }
 
 .remove-coupon-btn {
   background: none;
   border: none;
-  color: var(--danger-color, #ef4444);
+  color: var(--danger-red);
   cursor: pointer;
   padding: 0 var(--spacing-xs);
-  font-size: 1.2rem;
+  font-size: var(--font-xl);
   margin-left: var(--spacing-xs);
   transition: opacity 0.2s;
 }
@@ -302,7 +302,7 @@
 .coupon-section {
   margin: var(--spacing-md) 0;
   padding: var(--spacing-md);
-  background: var(--light-gray, #f9fafb);
+  background: var(--light-gray, var(--gray-100));
   border-radius: var(--radius-md);
   overflow: hidden;
 }
@@ -317,7 +317,7 @@
   flex: 1;
   max-width: 11em;
   padding: 0.5em 0.75em;
-  border: 2px solid var(--border-color);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
   font-size: 0.9em;
   text-transform: uppercase;
@@ -330,11 +330,11 @@
 }
 
 .coupon-input-group input.error {
-  border-color: var(--danger-color, #ef4444);
+  border-color: var(--danger-red);
 }
 
 .coupon-input-group input:disabled {
-  background-color: #f3f4f6;
+  background-color: var(--light-gray);
   cursor: not-allowed;
 }
 
@@ -345,7 +345,7 @@
   border: none;
   border-radius: var(--radius-md);
   font-size: 0.9em;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition: all 0.2s;
   white-space: nowrap;
@@ -366,8 +366,8 @@
 
 .coupon-error {
   margin-top: var(--spacing-sm);
-  color: var(--danger-color, #ef4444);
-  font-size: 0.875rem;
+  color: var(--danger-red);
+  font-size: var(--font-sm);
 }
 
 .summary-divider {
@@ -377,13 +377,13 @@
 }
 
 .summary-total {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: var(--font-xl);
+  font-weight: var(--weight-bold);
   color: var(--navy-blue);
 }
 
 .summary-total .summary-amount {
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   color: var(--royal-blue);
 }
 
@@ -393,7 +393,7 @@
   margin-bottom: var(--spacing-md);
   padding: 0.875em 1.5em;
   font-size: 1.05em;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .btn-checkout:disabled {
@@ -405,7 +405,7 @@
   width: 100%;
   padding: 0.875em 1.5em;
   font-size: 1.05em;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   margin-bottom: var(--spacing-lg);
 }
 
@@ -442,7 +442,7 @@
   align-items: start;
   gap: var(--spacing-sm);
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   margin: 0;
   line-height: 1.5;
 }
@@ -471,7 +471,7 @@
   }
 
   .checkout-header h1 {
-    font-size: 1.5rem;
+    font-size: var(--font-2xl);
   }
 
   .booking-form-card,

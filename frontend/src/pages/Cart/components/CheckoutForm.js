@@ -1,4 +1,5 @@
 import React from 'react';
+import { CheckIcon } from 'lucide-react';
 
 const CheckoutForm = ({
   addresses,
@@ -56,7 +57,7 @@ const CheckoutForm = ({
                         <option key={addr.id} value={addr.id}>
                           {addr.label || 'Address'} - {addr.addressLine1}, {addr.city}, {addr.state} {addr.postalCode}
                           {addr.isDefault ? ' (Default)' : ''}
-                          {allServicesMatch ? ' ✓' : ''}
+                          {allServicesMatch && <> <CheckIcon size={16} aria-label="All services match" /></>}
                         </option>
                       );
                     })}

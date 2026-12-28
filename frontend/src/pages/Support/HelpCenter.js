@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import './Support.css';
+import { CalendarIcon, ChevronRightIcon, CreditCardIcon, FileIcon, InfoIcon, MessageSquareIcon, SearchIcon, ShieldIcon, UserIcon, UsersIcon } from 'lucide-react';
 
 const HelpCenter = () => {
   const navigate = useNavigate();
@@ -10,11 +11,7 @@ const HelpCenter = () => {
     {
       title: 'Getting Started',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="12" cy="12" r="10" />
-          <path d="M12 16v-4" />
-          <path d="M12 8h.01" />
-        </svg>
+        <InfoIcon size={24} />
       ),
       description: 'Learn how to create an account, browse services, and make your first booking',
       links: [
@@ -26,12 +23,7 @@ const HelpCenter = () => {
     {
       title: 'Managing Bookings',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
-          <line x1="16" y1="2" x2="16" y2="6" />
-          <line x1="8" y1="2" x2="8" y2="6" />
-          <line x1="3" y1="10" x2="21" y2="10" />
-        </svg>
+        <CalendarIcon size={24} />
       ),
       description: 'Track, modify, and cancel your service bookings',
       links: [
@@ -43,10 +35,7 @@ const HelpCenter = () => {
     {
       title: 'Account & Profile',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-          <circle cx="12" cy="7" r="4" />
-        </svg>
+        <UserIcon size={24} />
       ),
       description: 'Update personal information, manage addresses, and account settings',
       links: [
@@ -58,10 +47,7 @@ const HelpCenter = () => {
     {
       title: 'Payments & Pricing',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <rect x="1" y="4" width="22" height="16" rx="2" ry="2" />
-          <line x1="1" y1="10" x2="23" y2="10" />
-        </svg>
+        <CreditCardIcon size={24} />
       ),
       description: 'Understand pricing, payment methods, and billing',
       links: [
@@ -73,12 +59,7 @@ const HelpCenter = () => {
     {
       title: 'Service Providers',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
+        <UsersIcon size={24} />
       ),
       description: 'Information about service providers, ratings and reviews',
       links: [
@@ -90,9 +71,7 @@ const HelpCenter = () => {
     {
       title: 'Safety & Security',
       icon: (
-        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        </svg>
+        <ShieldIcon size={24} />
       ),
       description: 'Learn about our safety measures and data protection policies',
       links: [
@@ -109,10 +88,7 @@ const HelpCenter = () => {
       description: 'Explore available services in your area',
       link: '/services',
       icon: (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.35-4.35" />
-        </svg>
+        <SearchIcon size={24} />
       )
     },
     {
@@ -120,10 +96,7 @@ const HelpCenter = () => {
       description: 'View and manage your bookings',
       link: '/bookings',
       icon: (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-          <polyline points="14 2 14 8 20 8" />
-        </svg>
+        <FileIcon size={24} />
       )
     },
     {
@@ -131,9 +104,7 @@ const HelpCenter = () => {
       description: 'Get in touch with our team',
       link: '/contact',
       icon: (
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-        </svg>
+        <MessageSquareIcon size={24} />
       )
     }
   ];
@@ -168,10 +139,7 @@ const HelpCenter = () => {
               className="help-search-input"
             />
             <button type="submit" className="help-search-btn" aria-label="Search FAQs">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-              </svg>
+              <SearchIcon size={20} />
             </button>
           </form>
 
@@ -204,9 +172,7 @@ const HelpCenter = () => {
                     <h4>{action.title}</h4>
                     <p>{action.description}</p>
                   </div>
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
+                  <ChevronRightIcon size={20} />
                 </Link>
               ))}
             </div>

@@ -1,7 +1,7 @@
 .admin-refunds-page {
   min-height: 100vh;
-  background-color: #f3f4f6;
-  padding: 2rem 1rem;
+  background-color: var(--light-gray);
+  padding: var(--spacing-xl) var(--spacing-md);
 }
 
 .admin-refunds-container {
@@ -10,80 +10,85 @@
 }
 
 .page-header {
-  margin-bottom: 2rem;
+  margin-bottom: var(--spacing-xl);
 }
 
 .page-header h1 {
-  color: #1e3a8a;
-  font-size: 2.5rem;
-  margin-bottom: 0.5rem;
+  color: var(--navy-blue);
+  font-size: var(--font-4xl);
+  margin-bottom: var(--spacing-sm);
 }
 
 .page-header p {
-  color: #6b7280;
-  font-size: 1.125rem;
+  color: var(--text-secondary);
+  font-size: var(--font-lg);
 }
 
 .filters-section {
   background: white;
-  border-radius: 12px;
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  margin-bottom: var(--spacing-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .filter-group label {
   display: block;
-  color: #1f2937;
-  font-weight: 600;
-  margin-bottom: 1rem;
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--spacing-md);
 }
 
 .status-tabs {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--spacing-sm);
   flex-wrap: wrap;
 }
 
 .status-tab {
-  padding: 0.75rem 1.5rem;
-  border: 2px solid #e5e7eb;
+  padding: var(--spacing-ms) var(--spacing-lg);
+  border: var(--border-width) solid var(--border-color);
   background: white;
-  border-radius: 8px;
-  font-weight: 600;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .status-tab:hover {
-  border-color: #2563eb;
-  color: #2563eb;
+  border-color: var(--royal-blue);
+  color: var(--royal-blue);
 }
 
 .status-tab.active {
-  background-color: #2563eb;
+  background-color: var(--royal-blue);
   color: white;
-  border-color: #2563eb;
+  border-color: var(--royal-blue);
 }
 
 .error-message {
   background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
   border: 2px solid rgba(239, 68, 68, 0.2);
   color: #991b1b;
-  padding: 1rem 1.25rem;
-  border-radius: 12px;
-  margin-bottom: 1.5rem;
-  font-weight: 500;
+  padding: var(--spacing-md) var(--spacing-lg);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--spacing-lg);
+  font-weight: var(--weight-semibold);
   box-shadow: 0 2px 8px rgba(239, 68, 68, 0.15);
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--spacing-ms);
   animation: errorSlideIn 0.3s ease-out;
 }
 
 .error-message::before {
-  content: "⚠️";
-  font-size: 1.25rem;
+  content: '';
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-alert) center / contain no-repeat;
+  mask: var(--icon-alert) center / contain no-repeat;
+  font-size: var(--font-xl);
   flex-shrink: 0;
 }
 
@@ -100,33 +105,33 @@
 
 .empty-state {
   background: white;
-  border-radius: 12px;
-  padding: 4rem 2rem;
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-3xl) var(--spacing-xl);
   text-align: center;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-sm);
 }
 
 .empty-state svg {
   color: #9ca3af;
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--spacing-lg);
 }
 
 .empty-state h2 {
-  color: #1f2937;
-  font-size: 1.5rem;
-  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+  font-size: var(--font-2xl);
+  margin-bottom: var(--spacing-sm);
 }
 
 .empty-state p {
-  color: #6b7280;
+  color: var(--text-secondary);
 }
 
 .refunds-table-container {
   background: white;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow-sm);
+  margin-bottom: var(--spacing-lg);
 }
 
 .refunds-table {
@@ -135,54 +140,54 @@
 }
 
 .refunds-table thead {
-  background-color: #f9fafb;
+  background-color: var(--gray-100);
 }
 
 .refunds-table th {
-  padding: 1rem;
+  padding: var(--spacing-md);
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: #374151;
-  border-bottom: 2px solid #e5e7eb;
-  font-size: 0.875rem;
+  border-bottom: var(--border-width) solid var(--border-color);
+  font-size: var(--font-sm);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
 
 .refunds-table tbody tr {
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: var(--border-width) solid var(--border-color);
   transition: background-color 0.2s;
 }
 
 .refunds-table tbody tr:hover {
-  background-color: #f9fafb;
+  background-color: var(--gray-100);
 }
 
 .refunds-table td {
-  padding: 1rem;
-  color: #1f2937;
+  padding: var(--spacing-md);
+  color: var(--text-primary);
 }
 
 .customer-info {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: var(--spacing-xs);
 }
 
 .customer-name {
-  font-weight: 600;
-  color: #1f2937;
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
 }
 
 .customer-email {
-  font-size: 0.875rem;
-  color: #6b7280;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
 }
 
 .amount-cell {
-  font-weight: 700;
+  font-weight: var(--weight-bold);
   color: #059669;
-  font-size: 1.125rem;
+  font-size: var(--font-lg);
 }
 
 .reason-cell {
@@ -195,10 +200,10 @@
 
 .status-badge {
   display: inline-block;
-  padding: 0.5rem 1rem;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius-full);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -214,7 +219,7 @@
 }
 
 .status-completed {
-  background-color: #d1fae5;
+  background-color: var(--success-light);
   color: #065f46;
 }
 
@@ -225,22 +230,22 @@
 
 .action-buttons {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--spacing-sm);
 }
 
 .btn-approve,
 .btn-reject {
-  padding: 0.5rem 1rem;
-  border-radius: 6px;
-  font-weight: 600;
-  font-size: 0.875rem;
+  padding: var(--spacing-sm) var(--spacing-md);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
+  font-size: var(--font-sm);
   cursor: pointer;
   transition: all 0.2s;
   border: none;
 }
 
 .btn-approve {
-  background-color: #10b981;
+  background-color: var(--success-green);
   color: white;
 }
 
@@ -249,12 +254,12 @@
 }
 
 .btn-reject {
-  background-color: #ef4444;
+  background-color: var(--danger-red);
   color: white;
 }
 
 .btn-reject:hover:not(:disabled) {
-  background-color: #dc2626;
+  background-color: var(--danger-dark);
 }
 
 .btn-approve:disabled,
@@ -264,28 +269,28 @@
 }
 
 .status-final {
-  color: #6b7280;
-  font-size: 0.875rem;
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
 }
 
 .pagination {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 1rem;
-  padding: 1.5rem;
+  gap: var(--spacing-md);
+  padding: var(--spacing-lg);
   background: white;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
 }
 
 .pagination-btn {
-  padding: 0.75rem 1.5rem;
-  background-color: #2563eb;
+  padding: var(--spacing-ms) var(--spacing-lg);
+  background-color: var(--royal-blue);
   color: white;
   border: none;
-  border-radius: 8px;
-  font-weight: 600;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -295,14 +300,14 @@
 }
 
 .pagination-btn:disabled {
-  background-color: #e5e7eb;
+  background-color: var(--border-color);
   color: #9ca3af;
   cursor: not-allowed;
 }
 
 .page-info {
-  color: #6b7280;
-  font-weight: 600;
+  color: var(--text-secondary);
+  font-weight: var(--weight-semibold);
 }
 
 .modal-overlay {
@@ -316,38 +321,38 @@
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  padding: 1rem;
+  padding: var(--spacing-md);
 }
 
 .modal-content {
   background: white;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   max-width: 600px;
   width: 100%;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
 }
 
 .modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 1.5rem;
-  border-bottom: 2px solid #e5e7eb;
+  padding: var(--spacing-lg);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .modal-header h2 {
-  color: #1f2937;
-  font-size: 1.5rem;
+  color: var(--text-primary);
+  font-size: var(--font-2xl);
   margin: 0;
 }
 
 .modal-close {
   background: none;
   border: none;
-  font-size: 2rem;
-  color: #6b7280;
+  font-size: var(--font-3xl);
+  color: var(--text-secondary);
   cursor: pointer;
   padding: 0;
   width: 2rem;
@@ -355,48 +360,48 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   transition: all 0.2s;
 }
 
 .modal-close:hover {
-  background-color: #f3f4f6;
-  color: #1f2937;
+  background-color: var(--light-gray);
+  color: var(--text-primary);
 }
 
 .modal-body {
-  padding: 1.5rem;
+  padding: var(--spacing-lg);
 }
 
 .refund-summary {
-  background-color: #f9fafb;
-  border-radius: 8px;
-  padding: 1rem;
-  margin-bottom: 1.5rem;
+  background-color: var(--gray-100);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
 }
 
 .refund-summary p {
-  margin: 0.5rem 0;
-  color: #1f2937;
+  margin: var(--spacing-sm) 0;
+  color: var(--text-primary);
 }
 
 .form-group {
-  margin-bottom: 1.5rem;
+  margin-bottom: var(--spacing-lg);
 }
 
 .form-group label {
   display: block;
-  color: #1f2937;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+  font-weight: var(--weight-semibold);
+  margin-bottom: var(--spacing-sm);
 }
 
 .form-group textarea {
   width: 100%;
-  padding: 0.75rem;
-  border: 2px solid #e5e7eb;
-  border-radius: 8px;
-  font-size: 1rem;
+  padding: var(--spacing-ms);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-md);
+  font-size: var(--font-base);
   font-family: inherit;
   resize: vertical;
   transition: border-color 0.2s;
@@ -404,24 +409,24 @@
 
 .form-group textarea:focus {
   outline: none;
-  border-color: #2563eb;
+  border-color: var(--royal-blue);
 }
 
 .modal-footer {
   display: flex;
   justify-content: flex-end;
-  gap: 1rem;
-  padding: 1.5rem;
-  border-top: 2px solid #e5e7eb;
+  gap: var(--spacing-md);
+  padding: var(--spacing-lg);
+  border-top: var(--border-width) solid var(--border-color);
 }
 
 .btn-outline {
-  padding: 0.75rem 1.5rem;
+  padding: var(--spacing-ms) var(--spacing-lg);
   background-color: white;
-  color: #2563eb;
-  border: 2px solid #2563eb;
-  border-radius: 8px;
-  font-weight: 600;
+  color: var(--royal-blue);
+  border: 2px solid var(--royal-blue);
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -431,18 +436,18 @@
 }
 
 .btn-reject-confirm {
-  padding: 0.75rem 1.5rem;
-  background-color: #ef4444;
+  padding: var(--spacing-ms) var(--spacing-lg);
+  background-color: var(--danger-red);
   color: white;
   border: none;
-  border-radius: 8px;
-  font-weight: 600;
+  border-radius: var(--radius-md);
+  font-weight: var(--weight-semibold);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .btn-reject-confirm:hover:not(:disabled) {
-  background-color: #dc2626;
+  background-color: var(--danger-dark);
 }
 
 .btn-reject-confirm:disabled {
@@ -452,24 +457,24 @@
 
 .loading-spinner {
   background: white;
-  border-radius: 12px;
-  padding: 3rem 2rem;
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-2xl) var(--spacing-xl);
   text-align: center;
   max-width: 500px;
-  margin: 2rem auto;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  color: #6b7280;
-  font-size: 1.125rem;
+  margin: var(--spacing-xl) auto;
+  box-shadow: var(--shadow-sm);
+  color: var(--text-secondary);
+  font-size: var(--font-lg);
 }
 
 @media (max-width: 1200px) {
   .refunds-table {
-    font-size: 0.875rem;
+    font-size: var(--font-sm);
   }
   
   .refunds-table th,
   .refunds-table td {
-    padding: 0.75rem 0.5rem;
+    padding: var(--spacing-ms) var(--spacing-sm);
   }
 }
 
@@ -483,12 +488,12 @@
   }
   
   .status-tabs {
-    gap: 0.25rem;
+    gap: var(--spacing-xs);
   }
   
   .status-tab {
-    padding: 0.5rem 1rem;
-    font-size: 0.875rem;
+    padding: var(--spacing-sm) var(--spacing-md);
+    font-size: var(--font-sm);
   }
   
   .modal-footer {

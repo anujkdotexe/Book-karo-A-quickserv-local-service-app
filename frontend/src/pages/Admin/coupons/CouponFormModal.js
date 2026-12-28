@@ -1,4 +1,5 @@
 import React from 'react';
+import { XIcon } from 'lucide-react';
 
 const CouponFormModal = ({
   editingCoupon,
@@ -17,7 +18,7 @@ const CouponFormModal = ({
             <div className="modal-header">
               <h2>{editingCoupon ? 'Edit Coupon' : 'Create New Coupon'}</h2>
               <button className="modal-close" onClick={handleCloseModal}>
-                <i className="fas fa-times"></i>
+                <XIcon size={20} aria-label="Close" />
               </button>
             </div>
 

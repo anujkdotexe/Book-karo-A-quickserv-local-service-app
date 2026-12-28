@@ -8,6 +8,7 @@ import './Navbar.css';
 import MobileMenu from './MobileMenu';
 import SearchBar from './SearchBar';
 import ProfileMenu from './ProfileMenu';
+import { BellIcon, ChevronDownIcon, CircleQuestionMarkIcon, HeartIcon, LayoutGridIcon, PackageIcon, SettingsIcon, ShoppingCartIcon, TvIcon, UserIcon } from 'lucide-react';
 
 const Navbar = () => {
   const { isAuthenticated, logout, user } = useAuth();
@@ -253,11 +254,7 @@ const Navbar = () => {
           {isAuthenticated && (
             <>
               <Link to="/cart" className="mobile-icon-link" aria-label={`View cart (${getCartCount()} items)`}>
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="9" cy="21" r="1"></circle>
-                  <circle cx="20" cy="21" r="1"></circle>
-                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                </svg>
+                <ShoppingCartIcon size={24} aria-hidden="true" />
                 {getCartCount() > 0 && (
                   <span className="cart-badge-mobile" aria-label={`${getCartCount()} items in cart`}>{getCartCount()}</span>
                 )}
@@ -270,10 +267,7 @@ const Navbar = () => {
                 aria-expanded={showProfileMenu}
                 aria-haspopup="true"
               >
-                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                  <circle cx="12" cy="7" r="4"></circle>
-                </svg>
+                <UserIcon size={24} aria-hidden="true" />
               </button>
             </>
           )}
@@ -380,9 +374,7 @@ const Navbar = () => {
                       aria-label="Content Management Menu"
                     >
                       Content
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginLeft: '4px', verticalAlign: 'middle'}}>
-                        <polyline points="6 9 12 15 18 9"></polyline>
-                      </svg>
+                      <ChevronDownIcon size={16} style={{marginLeft: '4px', verticalAlign: 'middle'}} />
                     </button>
                     {showContentMenu && (
                       <div className="profile-menu content-menu-dropdown">
@@ -391,10 +383,7 @@ const Navbar = () => {
                           className="profile-menu-item"
                           onClick={() => setShowContentMenu(false)}
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="3"></circle>
-                            <path d="M12 1v6m0 6v6m5.2-15.8l-4.2 4.2m-2 2l-4.2 4.2M23 12h-6m-6 0H1m20.8-5.2l-4.2 4.2m-2 2l-4.2 4.2"></path>
-                          </svg>
+                          <SettingsIcon size={20} />
                           Functionality Management
                         </Link>
                         <Link 
@@ -402,10 +391,7 @@ const Navbar = () => {
                           className="profile-menu-item"
                           onClick={() => setShowContentMenu(false)}
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                          </svg>
+                          <BellIcon size={20} />
                           Announcements
                         </Link>
                         <Link 
@@ -413,9 +399,7 @@ const Navbar = () => {
                           className="profile-menu-item"
                           onClick={() => setShowContentMenu(false)}
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"></path>
-                          </svg>
+                          <LayoutGridIcon size={20} />
                           Categories
                         </Link>
                         <Link 
@@ -423,11 +407,7 @@ const Navbar = () => {
                           className="profile-menu-item"
                           onClick={() => setShowContentMenu(false)}
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
-                            <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                          </svg>
+                          <CircleQuestionMarkIcon size={20} />
                           FAQs
                         </Link>
                         <Link 
@@ -435,10 +415,7 @@ const Navbar = () => {
                           className="profile-menu-item"
                           onClick={() => setShowContentMenu(false)}
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
-                            <polyline points="17 2 12 7 7 2"></polyline>
-                          </svg>
+                          <TvIcon size={20} />
                           Ads (Banners)
                         </Link>
                         <Link 
@@ -446,14 +423,7 @@ const Navbar = () => {
                           className="profile-menu-item"
                           onClick={() => setShowContentMenu(false)}
                         >
-                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-                            <polyline points="7.5 4.21 12 6.81 16.5 4.21"></polyline>
-                            <polyline points="7.5 19.79 7.5 14.6 3 12"></polyline>
-                            <polyline points="21 12 16.5 14.6 16.5 19.79"></polyline>
-                            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-                            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-                          </svg>
+                          <PackageIcon size={20} />
                           Coupons
                         </Link>
                       </div>
@@ -466,17 +436,11 @@ const Navbar = () => {
               {userRole === 'USER' && (
                 <>
                   <Link to="/favorites" className={`nav-link ${isActive('/favorites') ? 'active' : ''}`} aria-label="View favorites">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                      <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                    </svg>
+                    <HeartIcon size={20} aria-hidden="true" />
                   </Link>
               
                   <Link to="/cart" className={`nav-link cart-link ${isActive('/cart') ? 'active' : ''}`} aria-label="View cart">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                  <circle cx="9" cy="21" r="1"></circle>
-                  <circle cx="20" cy="21" r="1"></circle>
-                  <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                </svg>
+                <ShoppingCartIcon size={20} aria-hidden="true" />
                 {getCartCount() > 0 && (
                   <span className="cart-badge" aria-label={`${getCartCount()} items in cart`}>
                     {getCartCount()}

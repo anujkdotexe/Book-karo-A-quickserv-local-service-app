@@ -15,7 +15,7 @@
 
 .addresses-header h1 {
   color: var(--navy-blue);
-  font-size: 2rem;
+  font-size: var(--font-3xl);
 }
 
 /* Address Form Card - Modern Design */
@@ -23,7 +23,7 @@
   background: var(--white);
   border-radius: var(--radius-xl);
   padding: var(--spacing-2xl);
-  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--shadow-lg);
   margin-bottom: var(--spacing-2xl);
   border: 2px solid var(--royal-blue);
   position: relative;
@@ -43,15 +43,15 @@
 .address-form-card h2 {
   color: var(--navy-blue);
   margin-bottom: var(--spacing-xl);
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: var(--font-2xl);
+  font-weight: var(--weight-bold);
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
 }
 
 .address-form-card h2::before {
-  font-size: 1.3rem;
+  font-size: var(--font-xl);
 }
 
 .form-row {
@@ -66,7 +66,7 @@
 
 .form-group label {
   display: block;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--navy-blue);
   margin-bottom: var(--spacing-sm);
 }
@@ -75,9 +75,9 @@
 .form-group select {
   width: 100%;
   padding: var(--spacing-md);
-  border: 1px solid #d1d5db;
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: var(--font-base);
   transition: all var(--transition-fast);
   background-color: white;
   color: var(--text-primary);
@@ -101,29 +101,29 @@
 .form-group select:focus {
   outline: none;
   border-color: var(--royal-blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 /* Field Error Styles */
 .form-group input[aria-invalid="true"],
 .form-group select[aria-invalid="true"] {
-  border-color: #dc2626;
-  background-color: #fef2f2;
+  border-color: var(--danger-dark);
+  background-color: var(--danger-light);
 }
 
 .field-error {
   display: block;
-  color: #dc2626;
-  font-size: 0.875rem;
+  color: var(--danger-dark);
+  font-size: var(--font-sm);
   margin-top: var(--spacing-xs);
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
 }
 
 .checkbox-group label {
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  font-weight: normal;
+  font-weight: var(--weight-regular);
 }
 
 .checkbox-group input[type="checkbox"] {
@@ -149,15 +149,15 @@
   background: var(--white);
   border-radius: var(--radius-xl);
   padding: 0;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.07);
-  border: 2px solid #e5e7eb;
+  box-shadow: var(--shadow-md);
+  border: var(--border-width) solid var(--border-color);
   transition: all 0.3s ease;
   overflow: hidden;
   position: relative;
 }
 
 .address-card:hover {
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-lg);
   transform: translateY(-4px);
   border-color: var(--royal-blue);
 }
@@ -169,18 +169,18 @@
   align-items: center;
   padding: var(--spacing-lg) var(--spacing-xl);
   background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  border-bottom: 2px solid #e5e7eb;
+  border-bottom: var(--border-width) solid var(--border-color);
   gap: var(--spacing-md);
 }
 
 .address-type-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--spacing-sm);
   padding: var(--spacing-sm) var(--spacing-lg);
   border-radius: var(--radius-full);
-  font-size: 0.875rem;
-  font-weight: 700;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -211,22 +211,27 @@
 }
 
 .default-badge {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  background: linear-gradient(135deg, var(--success-green) 0%, #059669 100%);
   color: var(--white);
   padding: var(--spacing-xs) var(--spacing-md);
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-bold);
   text-transform: uppercase;
   box-shadow: 0 2px 4px rgba(16, 185, 129, 0.3);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--spacing-xs);
 }
 
 .default-badge::before {
-  content: "★";
-  font-size: 0.9rem;
+  content: '';
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-star) center / contain no-repeat;
+  mask: var(--icon-star) center / contain no-repeat;
+  font-size: var(--font-sm);
 }
 
 /* Address Details Section */
@@ -239,16 +244,16 @@
   color: var(--navy-blue);
   margin-bottom: var(--spacing-sm);
   line-height: 1.7;
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: var(--font-base);
+  font-weight: var(--weight-semibold);
   display: flex;
   align-items: flex-start;
   gap: var(--spacing-sm);
 }
 
 .address-line:first-child {
-  font-weight: 700;
-  font-size: 1.1rem;
+  font-weight: var(--weight-bold);
+  font-size: var(--font-lg);
   color: var(--navy-blue);
 }
 
@@ -258,10 +263,10 @@
 
 .address-landmark {
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--font-base);
   font-style: italic;
   padding: var(--spacing-sm) var(--spacing-md);
-  background: #f9fafb;
+  background: var(--gray-100);
   border-left: 3px solid var(--royal-blue);
   border-radius: var(--radius-sm);
   margin-top: var(--spacing-md);
@@ -269,7 +274,7 @@
 
 .address-landmark::before {
   content: " ";
-  margin-right: 4px;
+  margin-right: var(--spacing-xs);
 }
 
 /* Action Buttons - Grouped and Aligned */
@@ -277,34 +282,34 @@
   display: flex;
   gap: var(--spacing-sm);
   padding: var(--spacing-md) var(--spacing-xl);
-  background: #f9fafb;
-  border-top: 1px solid #e5e7eb;
+  background: var(--gray-100);
+  border-top: var(--border-width) solid var(--border-color);
   flex-wrap: wrap;
   justify-content: flex-end;
 }
 
 .btn-sm {
   padding: var(--spacing-sm) var(--spacing-lg);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
   border-radius: var(--radius-md);
   transition: all 0.2s ease;
   cursor: pointer;
   border: 2px solid;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--spacing-sm);
 }
 
 .btn-danger {
-  background: #ef4444;
+  background: var(--danger-red);
   color: var(--white);
-  border-color: #ef4444;
+  border-color: var(--danger-red);
 }
 
 .btn-danger:hover {
-  background: #dc2626;
-  border-color: #dc2626;
+  background: var(--danger-dark);
+  border-color: var(--danger-dark);
   transform: translateY(-1px);
   box-shadow: 0 4px 8px rgba(239, 68, 68, 0.3);
 }
@@ -340,15 +345,15 @@
 
 .empty-state-card h2 {
   color: var(--navy-blue);
-  font-size: 1.75rem;
+  font-size: var(--font-3xl);
   margin-bottom: var(--spacing-md);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .empty-state-card > p {
   color: var(--text-secondary);
   margin-bottom: var(--spacing-xl);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   line-height: 1.6;
 }
 
@@ -362,9 +367,9 @@
 
 .empty-state-benefits h3 {
   color: var(--navy-blue);
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   margin-bottom: var(--spacing-md);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   text-align: center;
 }
 
@@ -383,18 +388,23 @@
 }
 
 .empty-state-benefits li::before {
-  content: '✓';
+  content: '';
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-check) center / contain no-repeat;
+  mask: var(--icon-check) center / contain no-repeat;
   position: absolute;
   left: 0;
   color: var(--royal-blue);
-  font-weight: bold;
-  font-size: 1.2rem;
+  font-weight: var(--weight-bold);
+  font-size: var(--font-xl);
 }
 
 .btn-large {
   padding: var(--spacing-md) var(--spacing-2xl);
-  font-size: 1.1rem;
-  font-weight: 600;
+  font-size: var(--font-lg);
+  font-weight: var(--weight-semibold);
 }
 
 /* Responsive Design */
@@ -420,7 +430,7 @@
 
   .address-type-badge {
     padding: var(--spacing-xs) var(--spacing-md);
-    font-size: 0.75rem;
+    font-size: var(--font-xs);
   }
 
   .address-type-badge svg {
@@ -450,22 +460,22 @@
 
   .form-group input,
   .form-group textarea {
-    font-size: 16px; /* Prevent zoom on iOS */
+    font-size: var(--font-base); /* Prevent zoom on iOS */
   }
 }
 
 /* Clean Badge Styles - Official Theme Colors */
 .address-badge {
   display: inline-block;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 0.85rem;
-  font-weight: 600;
+  padding: var(--spacing-xs) var(--spacing-ms);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
 }
 
 .address-badge.home {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: linear-gradient(135deg, var(--royal-blue) 0%, var(--royal-dark) 100%);
   color: white;
 }
 
@@ -480,24 +490,24 @@
 }
 
 .address-badge.default {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  background: linear-gradient(135deg, var(--success-green) 0%, #059669 100%);
   color: white;
 }
 
 .address-badge.default::before {
   content: "DEFAULT - ";
-  font-weight: 700;
+  font-weight: var(--weight-bold);
 }
 
 /* Landmark without emoji */
 .address-landmark {
   color: var(--text-secondary);
-  font-size: 0.9rem;
-  margin-top: 8px;
+  font-size: var(--font-sm);
+  margin-top: var(--spacing-sm);
 }
 
 .address-landmark::before {
   content: "Landmark: ";
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--navy-blue);
 }

@@ -5,6 +5,7 @@ import { useCartQuote, formatRupees } from '../../services/cartQuote';
 import { useCart } from '../../context/CartContext';
 import { useModal } from '../../components/Modal/Modal';
 import './Payment.css';
+import { ArrowLeftIcon, CircleCheckIcon } from 'lucide-react';
 
 /**
  * Cart Payment Page - Handles payment for multiple services from cart
@@ -191,10 +192,7 @@ const CartPayment = () => {
     return (
       <div className="payment-success-container">
         <div className="payment-success-card">
-          <svg className="success-icon" width="80" height="80" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="10" fill="#10b981" />
-            <path d="M8 12l2 2 4-4" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+          <CircleCheckIcon size={48} className="success-icon" />
           <h1>{successDetails.cashDue ? 'Booking Confirmed!' : 'Payment Successful!'}</h1>
           <p className="success-message">All {successDetails.bookingCount} bookings have been confirmed</p>
           <div className="booking-details">
@@ -241,7 +239,7 @@ const CartPayment = () => {
               } 
             })}
           >
-            ← Back
+            <ArrowLeftIcon size={16} /> Back
           </button>
           <h1>Complete Payment</h1>
         </div>

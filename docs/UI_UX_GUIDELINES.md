@@ -429,6 +429,8 @@ modal.confirm('Are you sure you want to cancel this booking?', {
 
 ## 7. Consistency
 
+> Typography and icons are defined in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), which replaces the weights below.
+
 ### Typography Scale
 
 ```css
@@ -446,11 +448,12 @@ modal.confirm('Are you sure you want to cancel this booking?', {
 
 **Font Weights:**
 - Regular: 400 (body text)
-- Medium: 500 (labels, subheadings)
-- Semibold: 600 (buttons, card titles)
+- Semibold: 600 (labels, buttons, card titles)
 - Bold: 700 (page headers)
 
 ---
+
+> Spacing, corners, borders, shadows and layout are now defined in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md), which replaces the two scales below.
 
 ### Spacing Scale
 

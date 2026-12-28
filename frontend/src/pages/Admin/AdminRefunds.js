@@ -3,6 +3,7 @@ import { refundAPI } from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import './AdminRefunds.css';
+import { SquareCheckBigIcon, XIcon } from 'lucide-react';
 
 const AdminRefunds = () => {
   const modal = useModal();
@@ -157,10 +158,7 @@ const AdminRefunds = () => {
 
         {refunds.length === 0 ? (
           <div className="empty-state">
-            <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1">
-              <path d="M9 11l3 3L22 4"/>
-              <path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
-            </svg>
+            <SquareCheckBigIcon size={48} />
             <h2>No Refunds Found</h2>
             <p>There are no {statusFilter ? statusFilter.toLowerCase() : ''} refund requests at this time.</p>
           </div>
@@ -269,7 +267,7 @@ const AdminRefunds = () => {
             <div className="modal-content" onClick={(e) => e.stopPropagation()}>
               <div className="modal-header">
                 <h2>Reject Refund Request</h2>
-                <button className="modal-close" onClick={closeRejectModal}>×</button>
+                <button className="modal-close" onClick={closeRejectModal} aria-label="Close"><XIcon size={20} /></button>
               </div>
               <div className="modal-body">
                 <div className="refund-summary">

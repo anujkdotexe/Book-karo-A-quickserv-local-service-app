@@ -22,7 +22,7 @@
   gap: var(--spacing-lg);
   margin-bottom: var(--spacing-xl);
   padding-bottom: var(--spacing-lg);
-  border-bottom: 2px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .profile-header > div:first-child {
@@ -30,14 +30,14 @@
 }
 
 .profile-header h1 {
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   color: var(--navy-blue);
   margin-bottom: var(--spacing-xs);
 }
 
 .last-updated {
   color: var(--text-secondary);
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   font-style: italic;
   margin-top: var(--spacing-xs);
 }
@@ -50,29 +50,29 @@
 
 .completion-bar {
   height: 8px;
-  background: #e5e7eb;
-  border-radius: 4px;
+  background: var(--border-color);
+  border-radius: var(--radius-sm);
   overflow: hidden;
   margin-bottom: var(--spacing-xs);
 }
 
 .completion-fill {
   height: 100%;
-  background: linear-gradient(to right, #f59e0b, #10b981);
-  border-radius: 4px;
+  background: linear-gradient(to right, #f59e0b, var(--success-green));
+  border-radius: var(--radius-sm);
   transition: width 0.5s ease;
 }
 
 .completion-text {
-  font-size: 0.9rem;
-  color: #6b7280;
+  font-size: var(--font-sm);
+  color: var(--text-secondary);
   margin: var(--spacing-xs) 0;
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
 }
 
 .missing-fields {
-  font-size: 0.85rem;
-  color: #ef4444;
+  font-size: var(--font-sm);
+  color: var(--danger-red);
   margin-top: var(--spacing-xs);
 }
 
@@ -96,27 +96,27 @@
 }
 
 .profile-title h1 {
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   color: var(--navy-blue);
   margin-bottom: var(--spacing-xs);
 }
 
 .profile-email {
   color: var(--text-secondary);
-  font-size: 1rem;
+  font-size: var(--font-base);
   margin-bottom: var(--spacing-xs);
 }
 
 .unsaved-indicator {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--spacing-sm);
   background-color: #fef3c7;
   color: #92400e;
   padding: var(--spacing-xs) var(--spacing-md);
   border-radius: var(--radius-md);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
   border: 1px solid #fbbf24;
 }
 
@@ -152,7 +152,7 @@
 }
 
 .info-card h3 {
-  font-size: 1.25rem;
+  font-size: var(--font-xl);
   color: var(--navy-blue);
   margin: 0;
 }
@@ -161,7 +161,7 @@
   display: flex;
   justify-content: space-between;
   padding: var(--spacing-md) 0;
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .info-row:last-child {
@@ -169,13 +169,13 @@
 }
 
 .info-label {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text-secondary);
 }
 
 .info-value {
   color: var(--navy-blue);
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
 }
 
 .info-value-with-action {
@@ -189,7 +189,7 @@
   border: none;
   color: var(--royal-blue);
   cursor: pointer;
-  padding: 4px;
+  padding: var(--spacing-xs);
   border-radius: var(--radius-sm);
   transition: all var(--transition-fast);
   display: inline-flex;
@@ -222,10 +222,10 @@
 .unsaved-indicator {
   background-color: #fef3c7;
   color: #92400e;
-  padding: 6px 12px;
+  padding: var(--spacing-sm) var(--spacing-ms);
   border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  font-weight: 600;
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
   border: 1px solid #fde68a;
   animation: pulse 2s ease-in-out infinite;
 }
@@ -264,18 +264,18 @@
 }
 
 .form-group label {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--navy-blue);
-  font-size: 0.95rem;
+  font-size: var(--font-base);
 }
 
 .form-group input,
 .form-group select,
 .form-group textarea {
   padding: var(--spacing-md);
-  border: 2px solid var(--border-color);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
-  font-size: 1rem;
+  font-size: var(--font-base);
   transition: all var(--transition-fast);
   background-color: var(--white);
 }
@@ -285,7 +285,7 @@
 .form-group textarea:focus {
   outline: none;
   border-color: var(--royal-blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 .form-group input:focus-visible,
@@ -298,17 +298,17 @@
 /* Field Errors */
 .field-error {
   display: block;
-  color: #dc2626;
-  font-size: 0.875rem;
-  margin-top: 6px;
-  font-weight: 500;
+  color: var(--danger-dark);
+  font-size: var(--font-sm);
+  margin-top: var(--spacing-sm);
+  font-weight: var(--weight-semibold);
 }
 
 .field-help {
   display: block;
   color: var(--text-secondary);
-  font-size: 0.85rem;
-  margin-top: 6px;
+  font-size: var(--font-sm);
+  margin-top: var(--spacing-sm);
   font-style: italic;
 }
 
@@ -327,11 +327,11 @@
   align-items: center;
   margin-bottom: var(--spacing-lg);
   padding-bottom: var(--spacing-md);
-  border-bottom: 2px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .section-header h2 {
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   color: var(--navy-blue);
   margin: 0;
 }
@@ -341,7 +341,7 @@
   border: none;
   color: var(--text-secondary);
   cursor: pointer;
-  padding: 6px;
+  padding: var(--spacing-sm);
   border-radius: var(--radius-sm);
   transition: all var(--transition-fast);
   display: flex;
@@ -351,7 +351,7 @@
 
 .close-btn:hover {
   background-color: rgba(220, 38, 38, 0.1);
-  color: #dc2626;
+  color: var(--danger-dark);
 }
 
 .password-form {
@@ -367,7 +367,7 @@
 }
 
 .password-input-wrapper input {
-  padding-right: 45px;
+  padding-right: var(--spacing-2xl);
   width: 100%;
 }
 
@@ -380,7 +380,7 @@
   border: none;
   color: var(--text-secondary);
   cursor: pointer;
-  padding: 6px;
+  padding: var(--spacing-sm);
   border-radius: var(--radius-sm);
   transition: all var(--transition-fast);
   display: flex;
@@ -401,8 +401,8 @@
 .form-group input[aria-invalid="true"],
 .form-group select[aria-invalid="true"],
 .form-group textarea[aria-invalid="true"] {
-  border-color: #dc2626;
-  background-color: #fef2f2;
+  border-color: var(--danger-dark);
+  background-color: var(--danger-light);
 }
 
 .form-group input[aria-invalid="true"]:focus,
@@ -435,7 +435,7 @@
   }
 
   .profile-title h1 {
-    font-size: 1.5rem;
+    font-size: var(--font-2xl);
   }
 
   .form-row {
@@ -457,8 +457,8 @@
 .profile-picture {
   display: flex;
   align-items: center;
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: var(--spacing-md);
+  margin-bottom: var(--spacing-lg);
 }
 
 .profile-picture img,
@@ -476,6 +476,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f3f4f6;
+  background: var(--light-gray);
   color: #9ca3af;
 }

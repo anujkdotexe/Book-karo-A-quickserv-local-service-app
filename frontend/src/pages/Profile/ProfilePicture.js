@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { API_BASE_URL, userAPI } from '../../services/api';
 import { useModal } from '../../components/Modal/Modal';
+import { UserIcon } from 'lucide-react';
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -47,10 +48,7 @@ const ProfilePicture = ({ path, onUploaded }) => {
         <img src={toImageUrl(path)} alt="Your profile" onError={() => setFailedPath(path)} />
       ) : (
         <div className="profile-picture-placeholder" aria-hidden="true">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-            <circle cx="12" cy="7" r="4"></circle>
-          </svg>
+          <UserIcon size={24} />
         </div>
       )}
       <div>

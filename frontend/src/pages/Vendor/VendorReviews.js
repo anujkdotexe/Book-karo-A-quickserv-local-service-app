@@ -4,6 +4,7 @@ import { vendorAPI } from '../../services/vendorAPI';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import './VendorReviews.css';
+import { ArrowLeftIcon, BriefcaseIcon, MessageSquareIcon, StarIcon } from 'lucide-react';
 
 const VendorReviews = () => {
   const navigate = useNavigate();
@@ -93,16 +94,7 @@ const VendorReviews = () => {
     return (
       <div className="star-rating">
         {[1, 2, 3, 4, 5].map((star) => (
-          <svg
-            key={star}
-            className={star <= rating ? 'star filled' : 'star'}
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-          >
-            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-          </svg>
+          <StarIcon size={20} key={star} className={star <= rating ? 'star filled' : 'star'} fill="currentColor" />
         ))}
       </div>
     );
@@ -151,9 +143,7 @@ const VendorReviews = () => {
       <div className="reviews-header">
         <div className="header-top">
           <button className="back-button" onClick={() => navigate('/vendor/dashboard')}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M19 12H5M12 19l-7-7 7-7" />
-            </svg>
+            <ArrowLeftIcon size={20} />
             Back to Dashboard
           </button>
           <h1>Customer Reviews</h1>
@@ -231,9 +221,7 @@ const VendorReviews = () => {
       {/* Reviews List */}
       {filteredReviews.length === 0 ? (
         <div className="no-reviews">
-          <svg width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-          </svg>
+          <MessageSquareIcon size={48} />
           <h2>No Reviews Found</h2>
           <p>
             {filterRating !== 'all'
@@ -261,10 +249,7 @@ const VendorReviews = () => {
               </div>
 
               <div className="review-service">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                  <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                </svg>
+                <BriefcaseIcon size={16} />
                 <span>{review.serviceName}</span>
               </div>
 

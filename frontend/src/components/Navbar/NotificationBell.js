@@ -5,6 +5,7 @@ import NotificationModal from '../NotificationModal/NotificationModal';
 import './NotificationBell.css';
 import { API_BASE_URL, isTokenExpired } from '../../services/api';
 import { getNotificationIcon, formatTimeAgo } from '../../utils/notifications';
+import { ArrowRightIcon, BellIcon, XIcon } from 'lucide-react';
 
 const NotificationBell = () => {
   const [notifications, setNotifications] = useState([]);
@@ -158,10 +159,7 @@ const NotificationBell = () => {
         onClick={() => setShowDropdown(!showDropdown)}
         aria-label="Notifications"
       >
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-        </svg>
+        <BellIcon size={24} />
         {unreadCount > 0 && (
           <span className="notification-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
         )}
@@ -183,10 +181,7 @@ const NotificationBell = () => {
               <div className="notification-loading">Loading...</div>
             ) : notifications.length === 0 ? (
               <div className="notification-empty">
-                <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                </svg>
+                <BellIcon size={48} />
                 <p>No new notifications</p>
               </div>
             ) : (
@@ -215,7 +210,7 @@ const NotificationBell = () => {
                     onClick={(e) => deleteNotification(notification.id, e)}
                     aria-label="Delete notification"
                   >
-                    ×
+                    <XIcon size={20} />
                   </button>
                 </div>
               ))
@@ -225,7 +220,7 @@ const NotificationBell = () => {
           {notifications.length > 0 && (
             <div className="notification-footer">
               <Link to="/notifications" onClick={() => setShowDropdown(false)}>
-                View all notifications →
+                View all notifications <ArrowRightIcon size={16} />
               </Link>
             </div>
           )}

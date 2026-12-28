@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import './ErrorModal.css';
+import { CircleAlertIcon, RefreshCwIcon, XIcon } from 'lucide-react';
 
 const ErrorModal = ({ 
   title = 'Error', 
@@ -86,10 +87,7 @@ const ErrorModal = ({
           onClick={handleClose}
           aria-label="Close error modal"
         >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-          </svg>
+          <XIcon size={20} />
         </button>
         
         <div className="error-modal-header">
@@ -99,11 +97,7 @@ const ErrorModal = ({
         <div className="error-modal-body">
           <div className="error-modal-icon-wrapper">
             <div className="error-modal-icon" aria-hidden="true">
-              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
+              <CircleAlertIcon size={48} />
             </div>
           </div>
           <p id="error-modal-message" className="error-modal-message">{message}</p>
@@ -115,11 +109,7 @@ const ErrorModal = ({
               className="error-modal-btn error-modal-btn-refresh" 
               onClick={handleRefresh}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <polyline points="23 4 23 10 17 10"></polyline>
-                <polyline points="1 20 1 14 7 14"></polyline>
-                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-              </svg>
+              <RefreshCwIcon size={20} />
               Refresh Page
             </button>
           </div>

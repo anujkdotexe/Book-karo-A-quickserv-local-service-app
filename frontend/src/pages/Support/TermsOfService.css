@@ -18,7 +18,7 @@
   gap: var(--spacing-sm);
   color: var(--royal-blue);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   margin-bottom: var(--spacing-lg);
   transition: all var(--transition-fast);
 }
@@ -30,14 +30,14 @@
 .terms-header h1,
 .privacy-header h1 {
   color: var(--navy-blue);
-  font-size: 2.5rem;
+  font-size: var(--font-4xl);
   margin-bottom: var(--spacing-sm);
 }
 
 .terms-date,
 .privacy-date {
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--font-base);
 }
 
 .terms-content,
@@ -61,16 +61,16 @@
 .terms-section h2,
 .privacy-section h2 {
   color: var(--navy-blue);
-  font-size: 1.5rem;
+  font-size: var(--font-2xl);
   margin-bottom: var(--spacing-md);
   padding-bottom: var(--spacing-sm);
-  border-bottom: 2px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .terms-section h3,
 .privacy-section h3 {
   color: var(--navy-blue);
-  font-size: 1.2rem;
+  font-size: var(--font-xl);
   margin: var(--spacing-lg) 0 var(--spacing-sm);
 }
 
@@ -98,7 +98,7 @@
 .privacy-section a {
   color: var(--royal-blue);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   transition: all var(--transition-fast);
 }
 
@@ -117,7 +117,7 @@
 
   .terms-header h1,
   .privacy-header h1 {
-    font-size: 2rem;
+    font-size: var(--font-3xl);
   }
 
   .terms-content,
@@ -127,6 +127,6 @@
 
   .terms-section h2,
   .privacy-section h2 {
-    font-size: 1.3rem;
+    font-size: var(--font-xl);
   }
 }

@@ -3,6 +3,7 @@ import api from '../../services/api';
 import { cached } from '../../services/cache';
 import { useAuth } from '../../context/AuthContext';
 import './SiteContent.css';
+import { XIcon } from 'lucide-react';
 
 const AUDIENCE_BY_ROLE = { USER: 'USERS', VENDOR: 'VENDORS', ADMIN: 'ADMINS' };
 
@@ -49,7 +50,7 @@ export const Announcements = () => {
             <p>{item.content}</p>
           </div>
           <button type="button" aria-label="Dismiss announcement" onClick={() => setDismissed((ids) => [...ids, item.id])}>
-            &times;
+            <XIcon size={20} />
           </button>
         </div>
       ))}

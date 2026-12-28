@@ -1,5 +1,6 @@
 import React from 'react';
 import './ErrorBoundary.css';
+import { TriangleAlertIcon } from 'lucide-react';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -43,7 +44,7 @@ class ErrorBoundary extends React.Component {
       return (
         <div className="error-boundary-container">
           <div className="error-boundary-content">
-            <div className="error-icon">⚠️</div>
+            <div className="error-icon"><TriangleAlertIcon size={48} /></div>
             <h1>Oops! Something went wrong</h1>
             <p className="error-message">
               We're sorry for the inconvenience. The application encountered an unexpected error.

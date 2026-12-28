@@ -5,6 +5,7 @@ import NotificationModal from '../../components/NotificationModal/NotificationMo
 import LoadingSpinner from '../../components/LoadingSpinner';
 import './NotificationList.css';
 import { getNotificationIcon, formatTimeAgo } from '../../utils/notifications';
+import { BellIcon, CheckIcon, Trash2Icon } from 'lucide-react';
 
 const NotificationList = () => {
   const modal = useModal();
@@ -108,16 +109,11 @@ const NotificationList = () => {
         <h1>All Notifications</h1>
         <div className="notification-actions">
           <button onClick={handleMarkAllAsRead} className="btn-secondary">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="20 6 9 17 4 12"></polyline>
-            </svg>
+            <CheckIcon size={16} />
             Mark All Read
           </button>
           <button onClick={handleDeleteAll} className="btn-danger">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-            </svg>
+            <Trash2Icon size={16} />
             Delete All
           </button>
         </div>
@@ -151,10 +147,7 @@ const NotificationList = () => {
         </div>
       ) : filteredNotifications.length === 0 ? (
         <div className="no-notifications">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-          </svg>
+          <BellIcon size={48} />
           <h2>No notifications</h2>
           <p>You're all caught up!</p>
         </div>
@@ -187,9 +180,7 @@ const NotificationList = () => {
                       className="btn-icon"
                       title="Mark as read"
                     >
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <polyline points="20 6 9 17 4 12"></polyline>
-                      </svg>
+                      <CheckIcon size={20} />
                     </button>
                   )}
                   <button
@@ -197,10 +188,7 @@ const NotificationList = () => {
                     className="btn-icon btn-delete"
                     title="Delete"
                   >
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <polyline points="3 6 5 6 21 6"></polyline>
-                      <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                    </svg>
+                    <Trash2Icon size={20} />
                   </button>
                 </div>
               </div>

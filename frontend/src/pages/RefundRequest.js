@@ -4,6 +4,7 @@ import { refundAPI, bookingAPI } from '../services/api';
 import { useModal } from '../components/Modal/Modal';
 import LoadingSpinner from '../components/LoadingSpinner/LoadingSpinner';
 import './RefundRequest.css';
+import { CircleAlertIcon } from 'lucide-react';
 
 const RefundRequest = () => {
   const { bookingId } = useParams();
@@ -155,11 +156,7 @@ const RefundRequest = () => {
 
         {!refundAmount ? (
           <div className="no-refund-alert">
-            <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <circle cx="12" cy="12" r="10"/>
-              <line x1="12" y1="8" x2="12" y2="12"/>
-              <line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
+            <CircleAlertIcon size={48} />
             <h3>No Refund Available</h3>
             <p>{noRefundReason}</p>
             <button onClick={() => navigate('/bookings')} className="btn btn-outline">

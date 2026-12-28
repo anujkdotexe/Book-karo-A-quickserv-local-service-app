@@ -6,69 +6,69 @@
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
-  padding: 2rem;
+  padding: var(--spacing-xl);
 }
 
 .error-boundary-content {
   background: white;
-  border-radius: 16px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.1);
-  padding: 3rem;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+  padding: var(--spacing-2xl);
   max-width: 600px;
   text-align: center;
 }
 
 .error-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
+  font-size: var(--font-4xl);
+  margin-bottom: var(--spacing-md);
 }
 
 .error-boundary-content h1 {
-  color: #1e3a8a;
-  font-size: 2rem;
-  margin-bottom: 1rem;
+  color: var(--navy-blue);
+  font-size: var(--font-3xl);
+  margin-bottom: var(--spacing-md);
 }
 
 .error-message {
-  color: #6b7280;
-  font-size: 1.1rem;
-  margin-bottom: 2rem;
+  color: var(--text-secondary);
+  font-size: var(--font-lg);
+  margin-bottom: var(--spacing-xl);
   line-height: 1.6;
 }
 
 .error-details {
   text-align: left;
-  background: #f9fafb;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 1rem;
-  margin-bottom: 2rem;
+  background: var(--gray-100);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: var(--spacing-md);
+  margin-bottom: var(--spacing-xl);
 }
 
 .error-details summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: #374151;
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--spacing-sm);
 }
 
 .error-details pre {
-  background: #1f2937;
-  color: #f9fafb;
-  padding: 1rem;
-  border-radius: 4px;
+  background: var(--text-primary);
+  color: var(--gray-100);
+  padding: var(--spacing-md);
+  border-radius: var(--radius-sm);
   overflow-x: auto;
-  font-size: 0.85rem;
-  margin-top: 0.5rem;
+  font-size: var(--font-sm);
+  margin-top: var(--spacing-sm);
 }
 
 .error-actions {
   display: flex;
-  gap: 1rem;
+  gap: var(--spacing-md);
   justify-content: center;
 }
 
 .error-actions .btn {
-  padding: 0.75rem 2rem;
-  font-size: 1rem;
+  padding: var(--spacing-ms) var(--spacing-xl);
+  font-size: var(--font-base);
 }

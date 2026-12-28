@@ -1,4 +1,5 @@
 import React from 'react';
+import { BriefcaseIcon, HouseIcon, MapPinIcon, TvIcon } from 'lucide-react';
 
 const AddressList = ({
   addresses,
@@ -10,10 +11,7 @@ const AddressList = ({
     <div className="addresses-list">
       {addresses.length === 0 ? (
         <div className="empty-state-card">
-          <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-            <polyline points="9 22 9 12 15 12 15 22"></polyline>
-          </svg>
+          <HouseIcon size={48} />
           <h2>No Saved Addresses</h2>
           <p>Save your frequently used addresses to make service bookings faster and easier!</p>
           <div className="empty-state-benefits">
@@ -38,28 +36,16 @@ const AddressList = ({
             <div className="address-header">
               <div className={`address-type-badge type-${address.addressType.toLowerCase()}`}>
                 {address.addressType === 'HOME' && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
-                    <polyline points="9 22 9 12 15 12 15 22"></polyline>
-                  </svg>
+                  <HouseIcon size={16} />
                 )}
                 {address.addressType === 'WORK' && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="2" y="7" width="20" height="15" rx="2" ry="2"></rect>
-                    <polyline points="17 2 12 7 7 2"></polyline>
-                  </svg>
+                  <TvIcon size={16} />
                 )}
                 {address.addressType === 'OFFICE' && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-                    <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-                  </svg>
+                  <BriefcaseIcon size={16} />
                 )}
                 {address.addressType === 'OTHER' && (
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg>
+                  <MapPinIcon size={16} />
                 )}
                 {address.addressType}
               </div>
@@ -84,10 +70,7 @@ const AddressList = ({
               </p>
               {address.landmark && (
                 <p className="address-landmark">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ display: 'inline', marginRight: '4px', verticalAlign: 'text-bottom' }}>
-                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                    <circle cx="12" cy="10" r="3"></circle>
-                  </svg>
+                  <MapPinIcon size={16} style={{ display: 'inline', marginRight: '4px', verticalAlign: 'text-bottom' }} />
                   {address.landmark}
                 </p>
               )}

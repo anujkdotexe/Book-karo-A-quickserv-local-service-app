@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import api from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner/LoadingSpinner';
 import './Support.css';
+import { ChevronDownIcon } from 'lucide-react';
 
 const FAQ = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -113,17 +114,7 @@ const FAQ = () => {
                           aria-expanded={isOpen}
                         >
                           <span>{faq.question}</span>
-                          <svg
-                            className={`faq-icon ${isOpen ? 'rotate' : ''}`}
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          >
-                            <polyline points="6 9 12 15 18 9" />
-                          </svg>
+                          <ChevronDownIcon size={20} className={`faq-icon ${isOpen ? 'rotate' : ''}`} />
                         </button>
                         {isOpen && (
                           <div className="faq-answer">

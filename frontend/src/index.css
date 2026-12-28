@@ -30,24 +30,61 @@
   --text-secondary: #6b7280;
   --border-color: #e5e7eb;
 
-  /* Spacing */
-  --spacing-xs: 0.25rem;
-  --spacing-sm: 0.5rem;
-  --spacing-md: 1rem;
-  --spacing-lg: 1.5rem;
-  --spacing-xl: 2rem;
-  --spacing-2xl: 3rem;
+  /* Spacing: the only steps to use for padding, margin and gap.
+     See docs/DESIGN_SYSTEM.md */
+  --spacing-xs: 0.25rem;   /*  4px  icon to label */
+  --spacing-sm: 0.5rem;    /*  8px  inside one control */
+  --spacing-ms: 0.75rem;   /* 12px  control padding, tight lists */
+  --spacing-md: 1rem;      /* 16px  between related items */
+  --spacing-lg: 1.5rem;    /* 24px  inside cards, between cards */
+  --spacing-xl: 2rem;      /* 32px  between groups */
+  --spacing-2xl: 3rem;     /* 48px  between page sections */
+  --spacing-3xl: 4rem;     /* 64px  hero and empty states */
 
-  /* Border Radius */
-  --radius-sm: 0.25rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
+  /* Corners: the bigger the surface, the rounder */
+  --radius-sm: 0.25rem;    /*  4px  checkboxes, small tags */
+  --radius-md: 0.5rem;     /*  8px  buttons, inputs, tabs */
+  --radius-lg: 0.75rem;    /* 12px  cards, panels, tables */
+  --radius-xl: 1rem;       /* 16px  dialogs, hero panels */
+
+  /* Borders */
+  --border-width: 1px;          /* containers and dividers */
+  --border-width-strong: 2px;   /* selected state and outline buttons */
+  --border-width-accent: 4px;   /* status stripe on a card */
+  --border-strong: var(--gray-300); /* edges of things you can type in or click */
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.08);  /* resting card */
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);  /* hover, raised */
+  --shadow-lg: 0 10px 30px rgba(0, 0, 0, 0.15); /* menus and dialogs */
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.15);
+
+  /* Page layout */
+  --navbar-height: 64px;
+  --page-width-narrow: 640px;  /* forms */
+  --page-width: 1200px;        /* customer and public pages */
+  --page-width-wide: 1400px;   /* admin and vendor tables */
+  --page-gutter: var(--spacing-lg);
+  --card-padding: var(--spacing-lg);
+
+  /* Icons used from CSS, where a React component cannot go (Lucide shapes) */
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  --icon-alert: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3'/%3E%3Cpath d='M12 9v4'/%3E%3Cpath d='M12 17h.01'/%3E%3C/svg%3E");
+  --icon-star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z'/%3E%3C/svg%3E");
+
+  /* Type: system font, eight sizes, three weights */
+  --font-xs: 0.75rem;    /* 12px captions */
+  --font-sm: 0.875rem;   /* 14px helper text, table cells */
+  --font-base: 1rem;     /* 16px body */
+  --font-lg: 1.125rem;   /* 18px lead text */
+  --font-xl: 1.25rem;    /* 20px card titles */
+  --font-2xl: 1.5rem;    /* 24px section headings */
+  --font-3xl: 1.875rem;  /* 30px page titles */
+  --font-4xl: 2.25rem;   /* 36px hero, large figures */
+  --weight-regular: 400;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+  --font-page-title: var(--font-3xl);
 
   /* Transitions */
   --transition-fast: 150ms ease-in-out;
@@ -87,6 +124,28 @@ h1, h2, h3, h4, h5, h6 {
 
 code {
   font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+}
+
+@media (max-width: 768px) {
+  :root {
+    --navbar-height: 56px;
+    --font-page-title: var(--font-2xl);
+    --spacing-2xl: 2rem;
+    --spacing-3xl: 3rem;
+    --page-gutter: var(--spacing-md);
+    --card-padding: var(--spacing-md);
+  }
+}
+
+/* Icons (lucide-react). Sizes: 16 inline, 20 controls, 24 navigation and
+   headings, 48 empty states. Stroke is always the default 2. */
+.lucide {
+  flex-shrink: 0;
+  vertical-align: -0.125em;
+}
+
+.rating-star {
+  color: #f59e0b;
 }
 
 /* Utility Classes */

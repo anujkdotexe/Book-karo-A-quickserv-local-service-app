@@ -5,6 +5,7 @@ import LoadingSpinner from '../../components/LoadingSpinner';
 import ErrorModal from '../../components/ErrorModal/ErrorModal';
 import { useModal } from '../../components/Modal/Modal';
 import './VendorServices.css';
+import { XIcon } from 'lucide-react';
 
 const VendorServices = () => {
   const [services, setServices] = useState([]);
@@ -300,7 +301,7 @@ const VendorServices = () => {
           <div className="modal-content" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{editingService ? 'Edit Service' : 'Add New Service'}</h2>
-              <button onClick={handleCloseModal} className="close-btn" aria-label="Close">&times;</button>
+              <button onClick={handleCloseModal} className="close-btn" aria-label="Close"><XIcon size={20} /></button>
             </div>
             
             <form onSubmit={handleSubmit}>

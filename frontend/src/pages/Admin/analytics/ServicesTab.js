@@ -1,4 +1,5 @@
 import React from 'react';
+import { ActivityIcon, CircleCheckBigIcon, StarIcon, WrenchIcon } from 'lucide-react';
 
 // ============= SERVICES TAB =============
 const ServicesTab = ({ serviceAnalytics, revenueAnalytics, customerExperience, formatNumber, formatCurrency }) => {
@@ -13,9 +14,7 @@ const ServicesTab = ({ serviceAnalytics, revenueAnalytics, customerExperience, f
       <div className="stats-grid">
         <div className="stat-card primary">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
-            </svg>
+            <WrenchIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Total Services</h2>
@@ -28,9 +27,7 @@ const ServicesTab = ({ serviceAnalytics, revenueAnalytics, customerExperience, f
 
         <div className="stat-card success">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-            </svg>
+            <ActivityIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Active Services</h2>
@@ -43,14 +40,12 @@ const ServicesTab = ({ serviceAnalytics, revenueAnalytics, customerExperience, f
 
         <div className="stat-card purple">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-            </svg>
+            <StarIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Avg Rating</h2>
             <div>
-              <span className="stat-value">{(serviceAnalytics.averageServiceRating || 0).toFixed(1)} ★</span>
+              <span className="stat-value">{(serviceAnalytics.averageServiceRating || 0).toFixed(1)} <StarIcon size={16} fill="currentColor" className="rating-star" /></span>
               <span className="stat-label">Service average</span>
             </div>
           </div>
@@ -58,10 +53,7 @@ const ServicesTab = ({ serviceAnalytics, revenueAnalytics, customerExperience, f
 
         <div className="stat-card info">
           <div className="stat-icon">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-              <polyline points="22 4 12 14.01 9 11.01"></polyline>
-            </svg>
+            <CircleCheckBigIcon size={20} />
           </div>
           <div className="stat-content">
             <h2>Completion Rate</h2>

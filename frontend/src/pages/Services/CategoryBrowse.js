@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { categoryAPI } from '../../services/api';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import './CategoryBrowse.css';
+import { ArrowRightIcon, BookOpenIcon, BrushCleaningIcon, BugIcon, CameraIcon, ChevronDownIcon, ClipboardListIcon, DumbbellIcon, Flower2Icon, HammerIcon, PackageIcon, PaintRollerIcon, PanelLeftIcon, PlugIcon, ScissorsIcon, SnowflakeIcon, SparklesIcon, SproutIcon, UtensilsIcon, WrenchIcon, ZapIcon } from 'lucide-react';
 
 /**
  * Category Browse Component
@@ -85,10 +86,7 @@ const CategoryBrowse = () => {
 
         {parentCategories.length === 0 ? (
           <div className="empty-state">
-            <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-              <line x1="9" y1="3" x2="9" y2="21"></line>
-            </svg>
+            <PanelLeftIcon size={48} />
             <h2>No Categories Available</h2>
             <p>Check back later for service categories</p>
           </div>
@@ -98,6 +96,7 @@ const CategoryBrowse = () => {
               const children = getChildCategories(parent.id);
               const isExpanded = selectedParent === parent.id;
 
+              const CategoryIcon = getCategoryIcon(parent.name);
               return (
                 <div 
                   key={parent.id} 
@@ -112,7 +111,7 @@ const CategoryBrowse = () => {
                     aria-expanded={children.length > 0 ? isExpanded : undefined}
                   >
                     <div className="category-icon">
-                      {getCategoryIcon(parent.name)}
+                      <CategoryIcon size={24} />
                     </div>
                     <div className="category-info">
                       <h3>{parent.name}</h3>
@@ -127,9 +126,7 @@ const CategoryBrowse = () => {
                     </div>
                     {children.length > 0 && (
                       <div className={`expand-icon ${isExpanded ? 'rotated' : ''}`}>
-                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <polyline points="6 9 12 15 18 9"></polyline>
-                        </svg>
+                        <ChevronDownIcon size={24} />
                       </div>
                     )}
                   </div>
@@ -145,7 +142,7 @@ const CategoryBrowse = () => {
                           role="button"
                           tabIndex={0}
                         >
-                          <div className="subcategory-icon">→</div>
+                          <div className="subcategory-icon"><ArrowRightIcon size={16} /></div>
                           <div className="subcategory-info">
                             <h4>{child.name}</h4>
                             {child.description && (
@@ -153,10 +150,7 @@ const CategoryBrowse = () => {
                             )}
                           </div>
                           <div className="browse-arrow">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <line x1="5" y1="12" x2="19" y2="12"></line>
-                              <polyline points="12 5 19 12 12 19"></polyline>
-                            </svg>
+                            <ArrowRightIcon size={20} />
                           </div>
                         </div>
                       ))}
@@ -197,24 +191,24 @@ const CategoryBrowse = () => {
 // Helper function to get category icon based on name
 const getCategoryIcon = (categoryName) => {
   const iconMap = {
-    'Cleaning': '🧹',
-    'Plumbing': '🔧',
-    'Electrical': '⚡',
-    'Painting': '🎨',
-    'Carpentry': '🪛',
-    'Beauty': '💄',
-    'Salon': '💇',
-    'Spa': '💆',
-    'Fitness': '💪',
-    'Tutoring': '📚',
-    'Photography': '📷',
-    'Catering': '🍽️',
-    'Gardening': '🌱',
-    'Pest Control': '🐛',
-    'Moving': '📦',
-    'Appliance': '🔌',
-    'AC Repair': '❄️',
-    'default': '📋'
+    'Cleaning': BrushCleaningIcon,
+    'Plumbing': WrenchIcon,
+    'Electrical': ZapIcon,
+    'Painting': PaintRollerIcon,
+    'Carpentry': HammerIcon,
+    'Beauty': SparklesIcon,
+    'Salon': ScissorsIcon,
+    'Spa': Flower2Icon,
+    'Fitness': DumbbellIcon,
+    'Tutoring': BookOpenIcon,
+    'Photography': CameraIcon,
+    'Catering': UtensilsIcon,
+    'Gardening': SproutIcon,
+    'Pest Control': BugIcon,
+    'Moving': PackageIcon,
+    'Appliance': PlugIcon,
+    'AC Repair': SnowflakeIcon,
+    'default': ClipboardListIcon
   };
 
   for (const [key, icon] of Object.entries(iconMap)) {

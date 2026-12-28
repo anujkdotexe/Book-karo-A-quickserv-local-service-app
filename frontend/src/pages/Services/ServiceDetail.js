@@ -8,6 +8,7 @@ import Breadcrumb from '../../components/Breadcrumb/Breadcrumb';
 import './ServiceDetail.css';
 import ServiceMainContent from './components/ServiceMainContent';
 import ServiceSidebar from './components/ServiceSidebar';
+import { CircleCheckIcon, CircleXIcon, HeartIcon, StarIcon } from 'lucide-react';
 
 const ServiceDetail = () => {
   const { id } = useParams();
@@ -276,19 +277,7 @@ const ServiceDetail = () => {
                 onClick={handleToggleFavorite}
                 title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
               >
-                <svg 
-                  xmlns="http://www.w3.org/2000/svg" 
-                  width="24" 
-                  height="24" 
-                  viewBox="0 0 24 24" 
-                  fill={isFavorite ? '#ef4444' : 'none'}
-                  stroke="currentColor" 
-                  strokeWidth="2" 
-                  strokeLinecap="round" 
-                  strokeLinejoin="round"
-                >
-                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                </svg>
+                <HeartIcon size={24} fill={isFavorite ? '#ef4444' : 'none'} />
                 {isFavorite ? 'Saved' : 'Save'}
               </button>
               <div className="service-price-section">
@@ -302,12 +291,14 @@ const ServiceDetail = () => {
           <div className="service-rating-section">
             <div className="rating-display">
               <span className="rating-stars">
-                {service.averageRating ? parseFloat(service.averageRating).toFixed(1) : '0.0'} ⭐
+                {service.averageRating ? parseFloat(service.averageRating).toFixed(1) : '0.0'} <StarIcon size={16} fill="currentColor" className="rating-star" />
               </span>
               <span className="rating-count">({service.totalReviews || 0} reviews)</span>
             </div>
             <div className="availability-badge">
-              {service.isAvailable ? '✓ Available' : '✗ Not Available'}
+              {service.isAvailable
+                  ? <><CircleCheckIcon size={16} /> Available</>
+                  : <><CircleXIcon size={16} /> Not Available</>}
             </div>
           </div>
 

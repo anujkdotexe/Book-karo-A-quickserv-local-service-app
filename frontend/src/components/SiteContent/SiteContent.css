@@ -1,19 +1,19 @@
 .site-announcements {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 1rem;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
 }
 
 .site-announcement {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
+  gap: var(--spacing-md);
+  padding: var(--spacing-ms) var(--spacing-md);
   border-left: 4px solid #3b82f6;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: #eff6ff;
-  color: #1f2937;
+  color: var(--text-primary);
 }
 
 .site-announcement.warning,
@@ -23,28 +23,28 @@
 }
 
 .site-announcement.urgent {
-  border-color: #ef4444;
-  background: #fef2f2;
+  border-color: var(--danger-red);
+  background: var(--danger-light);
 }
 
 .site-announcement p {
-  margin: 0.25rem 0 0;
+  margin: var(--spacing-xs) 0 0;
 }
 
 .site-announcement button {
   align-self: flex-start;
   border: 0;
   background: none;
-  font-size: 1.25rem;
+  font-size: var(--font-xl);
   cursor: pointer;
 }
 
 .site-banners {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
-  margin-top: 1rem;
-  margin-bottom: 1rem;
+  gap: var(--spacing-md);
+  margin-top: var(--spacing-md);
+  margin-bottom: var(--spacing-md);
 }
 
 .site-banners img {
@@ -52,5 +52,5 @@
   width: 100%;
   max-height: 240px;
   object-fit: cover;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
 }

@@ -3,6 +3,7 @@ import { vendorAPI } from '../../services/vendorAPI';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import { useModal } from '../../components/Modal/Modal';
 import './VendorAvailability.css';
+import { CalendarDaysIcon, CalendarXIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, PlusIcon, SaveIcon, SquarePenIcon, StickyNoteIcon, ToggleLeftIcon, ToggleRightIcon, Trash2Icon, XIcon } from 'lucide-react';
 
 const VendorAvailability = () => {
   const [availabilities, setAvailabilities] = useState([]);
@@ -204,15 +205,15 @@ const VendorAvailability = () => {
           <p>Manage your weekly availability and time slots</p>
         </div>
         <button className="btn btn-primary" onClick={() => handleOpenModal()}>
-          <i className="fas fa-plus"></i> Add Time Slot
+          <PlusIcon size={16} /> Add Time Slot
         </button>
       </div>
 
       {error && !showModal && (
         <div className="error-message">
-          <i className="fas fa-exclamation-circle"></i>
+          <CircleAlertIcon size={16} />
           {error}
-          <button onClick={() => setError(null)}>×</button>
+          <button onClick={() => setError(null)} aria-label="Dismiss"><XIcon size={16} /></button>
         </div>
       )}
 
@@ -220,7 +221,7 @@ const VendorAvailability = () => {
       <div className="stats-row">
         <div className="stat-box">
           <div className="stat-icon">
-            <i className="fas fa-calendar-week"></i>
+            <CalendarDaysIcon size={24} />
           </div>
           <div className="stat-info">
             <h3>{stats.totalSlots}</h3>
@@ -229,7 +230,7 @@ const VendorAvailability = () => {
         </div>
         <div className="stat-box">
           <div className="stat-icon active">
-            <i className="fas fa-check-circle"></i>
+            <CircleCheckIcon size={24} />
           </div>
           <div className="stat-info">
             <h3>{stats.activeSlots}</h3>
@@ -238,7 +239,7 @@ const VendorAvailability = () => {
         </div>
         <div className="stat-box">
           <div className="stat-icon hours">
-            <i className="fas fa-clock"></i>
+            <ClockIcon size={24} />
           </div>
           <div className="stat-info">
             <h3>{stats.totalHours}h</h3>
@@ -260,7 +261,7 @@ const VendorAvailability = () => {
               <div className="day-slots">
                 {daySlots.length === 0 ? (
                   <div className="no-slots">
-                    <i className="fas fa-calendar-times"></i>
+                    <CalendarXIcon size={24} />
                     <p>No availability set</p>
                   </div>
                 ) : (
@@ -270,12 +271,12 @@ const VendorAvailability = () => {
                       className={`time-slot ${slot.isAvailable ? 'available' : 'unavailable'}`}
                     >
                       <div className="slot-time">
-                        <i className="fas fa-clock"></i>
+                        <ClockIcon size={16} />
                         <span>{slot.startTime} - {slot.endTime}</span>
                       </div>
                       {slot.specialNote && (
                         <div className="slot-note">
-                          <i className="fas fa-sticky-note"></i>
+                          <StickyNoteIcon size={16} />
                           <span>{slot.specialNote}</span>
                         </div>
                       )}
@@ -285,21 +286,23 @@ const VendorAvailability = () => {
                           onClick={() => handleToggleStatus(slot)}
                           title={slot.isAvailable ? 'Mark as unavailable' : 'Mark as available'}
                         >
-                          <i className={`fas ${slot.isAvailable ? 'fa-toggle-on' : 'fa-toggle-off'}`}></i>
+                          {slot.isAvailable
+                            ? <ToggleRightIcon size={20} aria-label="Mark as unavailable" />
+                            : <ToggleLeftIcon size={20} aria-label="Mark as available" />}
                         </button>
                         <button
                           className="btn-icon edit"
                           onClick={() => handleOpenModal(slot)}
                           title="Edit slot"
                         >
-                          <i className="fas fa-edit"></i>
+                          <SquarePenIcon size={16} aria-label="Edit slot" />
                         </button>
                         <button
                           className="btn-icon delete"
                           onClick={() => handleDelete(slot.id)}
                           title="Delete slot"
                         >
-                          <i className="fas fa-trash"></i>
+                          <Trash2Icon size={16} aria-label="Delete slot" />
                         </button>
                       </div>
                     </div>
@@ -318,7 +321,7 @@ const VendorAvailability = () => {
             <div className="modal-header">
               <h2>{editingAvailability ? 'Edit Time Slot' : 'Add Time Slot'}</h2>
               <button className="modal-close" onClick={handleCloseModal}>
-                <i className="fas fa-times"></i>
+                <XIcon size={20} aria-label="Close" />
               </button>
             </div>
             <form onSubmit={handleSubmit}>
@@ -403,7 +406,7 @@ const VendorAvailability = () => {
                   Cancel
                 </button>
                 <button type="submit" className="btn btn-primary">
-                  <i className="fas fa-save"></i>
+                  <SaveIcon size={16} />
                   {editingAvailability ? 'Update Slot' : 'Create Slot'}
                 </button>
               </div>

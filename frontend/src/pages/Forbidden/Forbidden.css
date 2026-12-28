@@ -28,19 +28,19 @@
 }
 
 .forbidden-content h1 {
-  font-size: 2rem;
-  color: #ef4444;
+  font-size: var(--font-3xl);
+  color: var(--danger-red);
   margin-bottom: var(--spacing-md);
 }
 
 .forbidden-message {
-  font-size: 1.1rem;
+  font-size: var(--font-lg);
   color: var(--text-secondary);
   margin-bottom: var(--spacing-lg);
 }
 
 .current-role {
-  background-color: #f3f4f6;
+  background-color: var(--light-gray);
   padding: var(--spacing-md);
   border-radius: var(--radius-md);
   margin-bottom: var(--spacing-xl);
@@ -50,7 +50,7 @@
 .current-role strong {
   color: var(--royal-blue);
   text-transform: uppercase;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
 }
 
 .forbidden-actions {
@@ -63,7 +63,7 @@
 
 .forbidden-help {
   padding-top: var(--spacing-lg);
-  border-top: 1px solid var(--border-color);
+  border-top: var(--border-width) solid var(--border-color);
 }
 
 .forbidden-help p {
@@ -74,7 +74,7 @@
 .contact-link {
   color: var(--royal-blue);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
   transition: color var(--transition-normal);
 }
 
@@ -89,7 +89,7 @@
   }
   
   .forbidden-content h1 {
-    font-size: 1.5rem;
+    font-size: var(--font-2xl);
   }
   
   .forbidden-actions {

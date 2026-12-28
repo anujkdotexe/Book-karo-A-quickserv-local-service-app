@@ -10,13 +10,13 @@
 
 .page-header h1 {
   color: var(--navy-blue);
-  font-size: 2rem;
+  font-size: var(--font-3xl);
   margin-bottom: var(--spacing-xs);
 }
 
 .page-header .subtitle {
   color: var(--text-secondary);
-  font-size: 1rem;
+  font-size: var(--font-base);
 }
 
 .audit-controls {
@@ -37,15 +37,15 @@
 }
 
 .filter-section label {
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
   color: var(--text-primary);
 }
 
 .filter-section select {
   padding: var(--spacing-sm) var(--spacing-md);
-  border: 2px solid var(--border-color);
+  border: var(--border-width) solid var(--border-strong);
   border-radius: var(--radius-md);
-  font-size: 0.95rem;
+  font-size: var(--font-base);
   cursor: pointer;
   transition: all var(--transition-normal);
 }
@@ -53,7 +53,7 @@
 .filter-section select:focus {
   outline: none;
   border-color: var(--royal-blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 .stats-summary {
@@ -68,14 +68,14 @@
 }
 
 .stat-label {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
   margin-bottom: var(--spacing-xs);
 }
 
 .stat-value {
-  font-size: 1.5rem;
-  font-weight: 700;
+  font-size: var(--font-2xl);
+  font-weight: var(--weight-bold);
   color: var(--royal-blue);
 }
 
@@ -109,7 +109,7 @@
   align-items: center;
   margin-bottom: var(--spacing-md);
   padding-bottom: var(--spacing-md);
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
 }
 
 .log-meta {
@@ -121,10 +121,10 @@
 
 .entity-badge,
 .action-badge {
-  padding: 4px 12px;
+  padding: var(--spacing-xs) var(--spacing-ms);
   border-radius: var(--radius-full);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -135,7 +135,7 @@
 }
 
 .entity-badge.user {
-  background-color: #10b981;
+  background-color: var(--success-green);
 }
 
 .entity-badge.vendor {
@@ -164,7 +164,7 @@
 }
 
 .action-badge.success {
-  background-color: #d1fae5;
+  background-color: var(--success-light);
   color: #065f46;
 }
 
@@ -189,13 +189,13 @@
 }
 
 .entity-id {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
   font-family: 'Courier New', monospace;
 }
 
 .log-time {
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -215,11 +215,11 @@
 .detail-row {
   display: flex;
   gap: var(--spacing-sm);
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
 }
 
 .detail-label {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text-primary);
   min-width: 120px;
 }
@@ -229,7 +229,7 @@
 }
 
 .detail-user-agent {
-  font-size: 0.8rem;
+  font-size: var(--font-xs);
   font-family: 'Courier New', monospace;
   overflow-wrap: break-word;
 }
@@ -241,7 +241,7 @@
 }
 
 .changes-header {
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   color: var(--text-primary);
   margin-bottom: var(--spacing-sm);
 }
@@ -256,7 +256,7 @@
   display: flex;
   align-items: center;
   gap: var(--spacing-sm);
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
   padding: var(--spacing-xs);
   background-color: var(--white);
   border-radius: var(--radius-sm);
@@ -268,19 +268,19 @@
 }
 
 .old-value {
-  color: #dc2626;
+  color: var(--danger-dark);
   text-decoration: line-through;
   font-family: 'Courier New', monospace;
 }
 
 .arrow {
   color: var(--text-secondary);
-  font-weight: bold;
+  font-weight: var(--weight-bold);
 }
 
 .new-value {
   color: #059669;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   font-family: 'Courier New', monospace;
 }
 
@@ -304,7 +304,7 @@
 
 .empty-state p {
   color: var(--text-secondary);
-  font-size: 0.95rem;
+  font-size: var(--font-base);
 }
 
 .loading-container {
@@ -340,7 +340,7 @@
 .logs-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.9rem;
+  font-size: var(--font-sm);
 }
 
 .logs-table thead {
@@ -351,7 +351,7 @@
 .logs-table th {
   padding: var(--spacing-md);
   text-align: left;
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   white-space: nowrap;
   position: relative;
 }
@@ -385,7 +385,7 @@
 
 .sort-icon {
   margin-left: var(--spacing-xs);
-  font-size: 1rem;
+  font-size: var(--font-base);
   opacity: 0.6;
 }
 
@@ -396,7 +396,7 @@
 }
 
 .logs-table tbody tr {
-  border-bottom: 1px solid var(--border-color);
+  border-bottom: var(--border-width) solid var(--border-color);
   transition: background-color var(--transition-normal);
 }
 
@@ -410,7 +410,7 @@
 }
 
 .timestamp-cell {
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
   white-space: nowrap;
 }
@@ -422,7 +422,7 @@
 
 .ip-cell {
   font-family: monospace;
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
   color: var(--text-secondary);
 }
 
@@ -436,7 +436,7 @@
 
 .changes-cell summary {
   color: var(--royal-blue);
-  font-weight: 500;
+  font-weight: var(--weight-semibold);
   padding: var(--spacing-xs) var(--spacing-sm);
   border-radius: var(--radius-sm);
   transition: background-color var(--transition-normal);
@@ -451,7 +451,7 @@
   padding: var(--spacing-sm);
   background-color: var(--light-gray);
   border-radius: var(--radius-sm);
-  font-size: 0.85rem;
+  font-size: var(--font-sm);
 }
 
 .no-changes {
@@ -480,7 +480,7 @@
   }
 
   .logs-table {
-    font-size: 0.8rem;
+    font-size: var(--font-xs);
   }
 
   .logs-table th,
