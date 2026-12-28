@@ -33,8 +33,20 @@
 
 .search-inputs {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.5fr auto auto;
+  /* Inputs may shrink; the dropdowns keep room for their labels */
+  grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(9rem, 1fr) minmax(0, 1.5fr) auto auto;
   gap: var(--spacing-md);
+}
+
+.search-inputs input {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 769px) and (max-width: 1100px) {
+  .search-inputs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .keyword-search {
