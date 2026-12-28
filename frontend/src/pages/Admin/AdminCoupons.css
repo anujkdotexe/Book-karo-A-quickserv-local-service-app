@@ -99,14 +99,17 @@
   flex: 1;
 }
 
-.stat-content h3 {
+.stat-content .stat-value {
+  display: block;
   font-size: var(--font-3xl);
   margin: 0 0 var(--spacing-xs) 0;
   font-weight: var(--weight-bold);
   color: var(--navy-blue);
 }
 
-.stat-content p {
+.stat-content h2,
+.stat-content .stat-label {
+  display: block;
   font-size: var(--font-sm);
   margin: 0;
   color: var(--text-secondary);
@@ -272,16 +275,16 @@
 }
 
 .btn-disable:hover {
-  background-color: #c82333;
+  background-color: var(--danger-dark);
 }
 
 .btn-enable {
-  background-color: #28a745;
+  background-color: var(--success-green);
   color: white;
 }
 
 .btn-enable:hover {
-  background-color: #218838;
+  background-color: #059669;
 }
 
 .no-data {
@@ -447,7 +450,7 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--royal-blue) 0%, var(--royal-dark) 100%);
+  background: var(--royal-blue);
   color: white;
 }
 

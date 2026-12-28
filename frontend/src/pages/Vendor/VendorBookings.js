@@ -214,7 +214,7 @@ const VendorBookings = () => {
                       <span className="booking-time">{booking.bookingTime?.slice(0, 5)}</span>
                     </div>
                   </td>
-                  <td className="booking-price">Rs.{(booking.vendorAmount ?? booking.totalAmount)?.toLocaleString() || '0'}</td>
+                  <td className="booking-price">₹{(booking.vendorAmount ?? booking.totalAmount)?.toLocaleString() || '0'}</td>
                   <td>
                     <span className={`status-badge ${getStatusColor(booking.status)}`}>
                       {booking.status}

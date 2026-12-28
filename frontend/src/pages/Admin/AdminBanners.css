@@ -193,7 +193,7 @@
 .btn-edit {
   flex: 1;
   padding: var(--spacing-sm) var(--spacing-md);
-  background: #2196f3;
+  background: var(--royal-blue);
   color: white;
   border: none;
   border-radius: var(--radius-sm);
@@ -204,7 +204,7 @@
 }
 
 .btn-edit:hover {
-  background: #1976d2;
+  background: var(--royal-dark);
 }
 
 .btn-toggle {
@@ -219,27 +219,27 @@
 }
 
 .btn-toggle.activate {
-  background: #4caf50;
+  background: var(--success-green);
   color: white;
 }
 
 .btn-toggle.activate:hover {
-  background: #388e3c;
+  background: #059669;
 }
 
 .btn-toggle.deactivate {
-  background: #ff9800;
+  background: #f59e0b;
   color: white;
 }
 
 .btn-toggle.deactivate:hover {
-  background: #f57c00;
+  background: #d97706;
 }
 
 .btn-delete {
   flex: 1;
   padding: var(--spacing-sm) var(--spacing-md);
-  background: #f44336;
+  background: var(--danger-red);
   color: white;
   border: none;
   border-radius: var(--radius-sm);
@@ -250,11 +250,11 @@
 }
 
 .btn-delete:hover {
-  background: #d32f2f;
+  background: var(--danger-dark);
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--royal-blue) 0%, var(--royal-dark) 100%);
+  background: var(--royal-blue);
   color: white;
   border: none;
   padding: var(--spacing-ms) var(--spacing-xl);

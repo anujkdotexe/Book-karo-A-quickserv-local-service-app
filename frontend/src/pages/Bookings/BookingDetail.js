@@ -111,16 +111,6 @@ const BookingDetail = () => {
     });
   };
 
-  const getStatusColor = (status) => {
-    const colors = {
-      PENDING: '#f59e0b',
-      CONFIRMED: '#3b82f6',
-      COMPLETED: '#10b981',
-      CANCELLED: '#ef4444'
-    };
-    return colors[status] || '#6b7280';
-  };
-
   const getStatusLabel = (status) => {
     const labels = {
       PENDING: 'Pending',
@@ -185,8 +175,7 @@ const BookingDetail = () => {
               <p className="booking-id">Booking ID: #{booking.id}</p>
             </div>
             <span
-              className="booking-status-badge"
-              style={{ backgroundColor: getStatusColor(booking.status) }}
+              className={`booking-status-badge status-${booking.status.toLowerCase()}`}
             >
               {getStatusLabel(booking.status)}
             </span>

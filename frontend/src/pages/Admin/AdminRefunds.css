@@ -296,7 +296,7 @@
 }
 
 .pagination-btn:hover:not(:disabled) {
-  background-color: #1e40af;
+  background-color: var(--royal-dark);
 }
 
 .pagination-btn:disabled {

@@ -52,7 +52,7 @@
 }
 
 .btn-danger:hover {
-  background: #c82333;
+  background: var(--danger-dark);
 }
 
 .notification-filters {

@@ -99,6 +99,28 @@ const Navbar = () => {
     };
   }, [showProfileMenu, showContentMenu, showMobileMenu, showSuggestions]);
 
+  // Menus close when the page changes
+  useEffect(() => {
+    setShowProfileMenu(false);
+    setShowContentMenu(false);
+    setShowMobileMenu(false);
+    setShowSuggestions(false);
+  }, [location.pathname]);
+
+  // Escape closes whichever menu is open and returns focus to its button
+  useEffect(() => {
+    const handleEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      const open = document.querySelector('.navbar button[aria-expanded="true"]');
+      setShowProfileMenu(false);
+      setShowContentMenu(false);
+      setShowMobileMenu(false);
+      open?.focus();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, []);
+
   const handleLogout = () => {
     logout();
     navigate('/');
@@ -224,7 +246,7 @@ const Navbar = () => {
   };
 
   return (
-    <nav className="navbar" role="navigation" aria-label="Main navigation">
+    <nav className={`navbar${isAuthenticated && userRole === 'ADMIN' ? ' navbar-admin' : ''}`} role="navigation" aria-label="Main navigation">
       {/* Skip to Main Content Link for Accessibility */}
       <a href="#main-content" className="skip-to-main">
         Skip to main content
@@ -253,22 +275,13 @@ const Navbar = () => {
         <div className="mobile-right-icons">
           {isAuthenticated && (
             <>
-              <Link to="/cart" className="mobile-icon-link" aria-label={`View cart (${getCartCount()} items)`}>
-                <ShoppingCartIcon size={24} aria-hidden="true" />
+              <Link to="/cart" className="mobile-icon-link header-icon" aria-label={`View cart (${getCartCount()} items)`}>
+                <ShoppingCartIcon size={20} aria-hidden="true" />
                 {getCartCount() > 0 && (
                   <span className="cart-badge-mobile" aria-label={`${getCartCount()} items in cart`}>{getCartCount()}</span>
                 )}
               </Link>
               
-              <button 
-                className="mobile-profile-icon"
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
-                aria-label="Open profile menu"
-                aria-expanded={showProfileMenu}
-                aria-haspopup="true"
-              >
-                <UserIcon size={24} aria-hidden="true" />
-              </button>
             </>
           )}
         </div>
@@ -435,11 +448,11 @@ const Navbar = () => {
               {/* USER Navigation */}
               {userRole === 'USER' && (
                 <>
-                  <Link to="/favorites" className={`nav-link ${isActive('/favorites') ? 'active' : ''}`} aria-label="View favorites">
+                  <Link to="/favorites" className={`nav-link header-icon ${isActive('/favorites') ? 'active' : ''}`} aria-label="View favorites">
                     <HeartIcon size={20} aria-hidden="true" />
                   </Link>
               
-                  <Link to="/cart" className={`nav-link cart-link ${isActive('/cart') ? 'active' : ''}`} aria-label="View cart">
+                  <Link to="/cart" className={`nav-link header-icon cart-link ${isActive('/cart') ? 'active' : ''}`} aria-label="View cart">
                 <ShoppingCartIcon size={20} aria-hidden="true" />
                 {getCartCount() > 0 && (
                   <span className="cart-badge" aria-label={`${getCartCount()} items in cart`}>
@@ -451,14 +464,6 @@ const Navbar = () => {
               <NotificationBell />
                 </>
               )}
-
-              <ProfileMenu
-                handleLogout={handleLogout}
-                profileMenuRef={profileMenuRef}
-                setShowProfileMenu={setShowProfileMenu}
-                showProfileMenu={showProfileMenu}
-                userRole={userRole}
-              />
             </>
           ) : (
             <>
@@ -467,6 +472,18 @@ const Navbar = () => {
             </>
           )}
         </div>
+
+        {/* One account menu for every screen width */}
+        {isAuthenticated && (
+          <ProfileMenu
+            handleLogout={handleLogout}
+            profileMenuRef={profileMenuRef}
+            setShowProfileMenu={setShowProfileMenu}
+            showProfileMenu={showProfileMenu}
+            user={user}
+            userRole={userRole}
+          />
+        )}
       </div>
     </nav>
   );

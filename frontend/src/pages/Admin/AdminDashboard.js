@@ -143,7 +143,7 @@ const AdminDashboard = () => {
           <div className="stat-content">
             <h2>Platform Revenue Earned</h2>
             <div>
-              <span className="stat-value">Rs.{stats?.platformRevenue?.toLocaleString() || 0}</span>
+              <span className="stat-value">₹{stats?.platformRevenue?.toLocaleString() || 0}</span>
               <span className="stat-label">Total Earnings</span>
             </div>
           </div>
@@ -156,7 +156,7 @@ const AdminDashboard = () => {
           <div className="stat-content">
             <h2>Monthly Revenue Status</h2>
             <div>
-              <span className="stat-value">Rs.{stats?.monthlyRevenue?.toLocaleString() || 0}</span>
+              <span className="stat-value">₹{stats?.monthlyRevenue?.toLocaleString() || 0}</span>
               <span className="stat-label">This Month</span>
             </div>
           </div>
@@ -264,7 +264,7 @@ const AdminDashboard = () => {
                     <h4>{vendor.businessName}</h4>
                     <div className="vendor-metrics">
                       <span>Bookings: {vendor.totalBookings || 0}</span>
-                      <span>Revenue: Rs.{vendor.totalRevenue?.toLocaleString() || 0}</span>
+                      <span>Revenue: ₹{vendor.totalRevenue?.toLocaleString() || 0}</span>
                       <span>Rating: {vendor.averageRating?.toFixed(1) || 'N/A'}</span>
                     </div>
                   </div>
@@ -297,7 +297,7 @@ const AdminDashboard = () => {
                     <p className="vendor-name">{service.vendorName}</p>
                     <div className="service-metrics">
                       <span>Bookings: {service.bookingCount || 0}</span>
-                      <span>Revenue: Rs.{service.revenue?.toLocaleString() || 0}</span>
+                      <span>Revenue: ₹{service.revenue?.toLocaleString() || 0}</span>
                       <span>Rating: {service.averageRating?.toFixed(1) || 'N/A'}</span>
                     </div>
                   </div>
@@ -319,11 +319,11 @@ const AdminDashboard = () => {
                 }))}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
                   <XAxis dataKey="day" tick={{fill: '#6b7280'}} tickLine={false} axisLine={false} />
-                  <YAxis tick={{fill: '#6b7280'}} tickLine={false} axisLine={false} tickFormatter={(value) => `Rs.${value}`} />
+                  <YAxis tick={{fill: '#6b7280'}} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} />
                   <Tooltip 
                     contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
                     cursor={{ fill: '#f3f4f6' }}
-                    formatter={(value) => [`Rs.${value}`, 'Revenue']}
+                    formatter={(value) => [`₹${value}`, 'Revenue']}
                   />
                   <Bar dataKey="revenueNum" name="Revenue" fill="#10b981" radius={[4, 4, 0, 0]} />
                 </BarChart>

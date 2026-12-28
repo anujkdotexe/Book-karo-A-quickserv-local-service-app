@@ -113,7 +113,7 @@ const Favorites = () => {
 
                 <div className="favorite-footer">
                   <div className="service-price">
-                    Rs. {service.price?.toLocaleString()}
+                    ₹{service.price?.toLocaleString()}
                   </div>
                   <Link
                     to={`/services/${service.id}`}

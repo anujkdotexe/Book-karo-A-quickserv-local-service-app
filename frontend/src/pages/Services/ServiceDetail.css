@@ -228,7 +228,7 @@
 }
 
 .btn-action.btn-primary {
-  background: linear-gradient(135deg, var(--royal-blue) 0%, var(--royal-dark) 100%);
+  background: var(--royal-blue);
   box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
 }
 

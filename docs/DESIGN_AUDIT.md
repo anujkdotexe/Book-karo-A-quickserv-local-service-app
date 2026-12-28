@@ -29,14 +29,17 @@ Method: read all stylesheets; screenshot public, customer, vendor and admin scre
 - Greys for borders (`#ddd`, `#e0e0e0`, `#e2e8f0`, `#dee2e6` and others) are now two tokens.
 - Focusing an element changed its corner radius.
 
+## Fixed in the second pass
+
+- Money is written `₹` everywhere.
+- Buttons use the palette and are flat; off-palette blues, greens, reds and purple are gone.
+- Filter tabs have one look and status badges one shape and colour per state (set in `App.css`).
+- Admin Services card labels are spaced from their values; coupon summary tiles are laid out.
+
 ## Still open (not changed)
 
-- Money is written both `Rs. 549` and `₹549`, sometimes on one screen.
-- Buttons come in several styles: flat, gradient, and off-palette blue and orange on Categories.
-- Tabs have three looks (pill, rectangle, underline).
-- Admin Services cards run labels into values ("Vendor:Pune Fix Works") with no spacing.
-- Status badges differ between screens.
-- About 150 hex colours remain, mostly status shades with no token yet.
+- Platform Analytics keeps its underline tabs: they switch views rather than filter a list.
+- Many hex colours remain, mostly status shades with no token yet.
 - Eight phone breakpoints.
 
 ## Typography: T1 chosen and applied

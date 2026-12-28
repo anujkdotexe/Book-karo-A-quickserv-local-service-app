@@ -437,7 +437,7 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--royal-blue) 0%, var(--royal-dark) 100%);
+  background: var(--royal-blue);
   color: white;
 }
 

@@ -353,3 +353,87 @@ textarea:focus-visible {
 .main-content.main-content .auth-page .auth-subtitle {
   text-align: left;
 }
+
+/* ---------------------------------------------------------------
+   Filter tabs and status badges look the same on every screen.
+   --------------------------------------------------------------- */
+.main-content.main-content :is(.tab, .filter-btn, .filter-tab, .status-tab) {
+  padding: var(--spacing-sm) var(--spacing-md);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--white);
+  color: var(--text-secondary);
+  font-size: var(--font-sm);
+  font-weight: var(--weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.main-content.main-content :is(.tab, .filter-btn, .filter-tab, .status-tab):hover {
+  border-color: var(--royal-blue);
+  color: var(--royal-blue);
+}
+
+.main-content.main-content :is(.tab, .filter-btn, .filter-tab, .status-tab).active {
+  background: var(--royal-blue);
+  border-color: var(--royal-blue);
+  color: var(--white);
+}
+
+.main-content.main-content :is(.status-badge, .booking-status, .booking-status-badge,
+  .refund-status-badge, .activity-status, .service-badges .badge) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  padding: var(--spacing-xs) var(--spacing-ms);
+  border: 0;
+  border-radius: var(--radius-full);
+  font-size: var(--font-xs);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.main-content.main-content :is(.status-badge, .booking-status, .booking-status-badge,
+  .refund-status-badge, .activity-status, .badge):is(.status-pending, .pending, .status-processing, .processing, .status-scheduled, .scheduled) {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.main-content.main-content :is(.status-badge, .booking-status, .booking-status-badge,
+  .refund-status-badge, .activity-status, .badge):is(.status-confirmed, .confirmed, .status-in_progress, .in_progress, .status-in-progress, .in-progress) {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.main-content.main-content :is(.status-badge, .booking-status, .booking-status-badge,
+  .refund-status-badge, .activity-status, .badge):is(.status-completed, .completed, .status-approved, .approved, .status-active, .active) {
+  background: var(--success-light);
+  color: #065f46;
+}
+
+.main-content.main-content :is(.status-badge, .booking-status, .booking-status-badge,
+  .refund-status-badge, .activity-status, .badge):is(.status-cancelled, .cancelled, .status-rejected, .rejected, .status-suspended, .suspended, .status-inactive, .inactive, .status-no_show, .no_show, .status-no-show, .no-show) {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.main-content.main-content :is(.status-badge, .booking-status, .booking-status-badge,
+  .refund-status-badge, .activity-status, .badge):is(.status-expired, .expired) {
+  background: var(--light-gray);
+  color: #4b5563;
+}
+
+/* Filter tabs wrap onto rows on a phone instead of stacking full width */
+@media (max-width: 768px) {
+  .main-content.main-content .bookings-filter {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .main-content.main-content .bookings-filter .filter-btn {
+    width: auto;
+    flex: 0 0 auto;
+  }
+}

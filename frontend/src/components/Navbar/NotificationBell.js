@@ -148,18 +148,27 @@ const NotificationBell = () => {
       }
     };
 
+    const handleEscape = (event) => {
+      if (event.key === 'Escape') setShowDropdown(false);
+    };
+
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   return (
     <div className="notification-bell-container" ref={dropdownRef}>
       <button 
-        className="notification-bell-button"
+        className="notification-bell-button header-icon"
         onClick={() => setShowDropdown(!showDropdown)}
         aria-label="Notifications"
+        aria-expanded={showDropdown}
       >
-        <BellIcon size={24} />
+        <BellIcon size={20} />
         {unreadCount > 0 && (
           <span className="notification-badge">{unreadCount > 99 ? '99+' : unreadCount}</span>
         )}

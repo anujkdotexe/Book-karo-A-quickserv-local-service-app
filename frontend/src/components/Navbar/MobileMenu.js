@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { BriefcaseIcon, CalendarIcon, ChartNoAxesColumnIncreasingIcon, FileTextIcon, HeartIcon, HouseIcon, LayoutGridIcon, LogInIcon, LogOutIcon, MapPinIcon, SearchIcon, StoreIcon, UploadIcon, UserCheckIcon, UserIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
+import { BellIcon, BriefcaseIcon, CalendarIcon, ChartNoAxesColumnIncreasingIcon, ClockIcon, FileTextIcon, HeartIcon, HouseIcon, LayoutGridIcon, LogInIcon, LogOutIcon, MapPinIcon, ScrollTextIcon, SearchIcon, StarIcon, StoreIcon, UploadIcon, UserCheckIcon, UserIcon, UserPlusIcon, UsersIcon } from 'lucide-react';
 
 const MobileMenu = ({
   closeMobileMenu,
@@ -59,6 +59,10 @@ const MobileMenu = ({
                       <CalendarIcon size={20} />
                       My Bookings
                     </Link>
+                    <Link to="/notifications" className={`mobile-menu-item ${isActive('/notifications') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <BellIcon size={20} />
+                      Notifications
+                    </Link>
                     <Link to="/favorites" className={`mobile-menu-item ${isActive('/favorites') ? 'active' : ''}`} onClick={closeMobileMenu}>
                       <HeartIcon size={20} />
                       Favorites
@@ -92,6 +96,14 @@ const MobileMenu = ({
                       <ChartNoAxesColumnIncreasingIcon size={20} />
                       Analytics
                     </Link>
+                    <Link to="/vendor/availability" className={`mobile-menu-item ${isActive('/vendor/availability') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <ClockIcon size={20} />
+                      Availability
+                    </Link>
+                    <Link to="/vendor/reviews" className={`mobile-menu-item ${isActive('/vendor/reviews') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <StarIcon size={20} />
+                      Reviews
+                    </Link>
                   </>
                 )}
 
@@ -113,6 +125,22 @@ const MobileMenu = ({
                       <BriefcaseIcon size={20} />
                       Manage Services
                     </Link>
+                    <Link to="/admin/bookings" className={`mobile-menu-item ${isActive('/admin/bookings') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <CalendarIcon size={20} />
+                      All Bookings
+                    </Link>
+                    <Link to="/admin/audit-logs" className={`mobile-menu-item ${isActive('/admin/audit-logs') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <ScrollTextIcon size={20} />
+                      Audit Logs
+                    </Link>
+                    <Link to="/admin/analytics" className={`mobile-menu-item ${isActive('/admin/analytics') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <ChartNoAxesColumnIncreasingIcon size={20} />
+                      Platform Analytics
+                    </Link>
+                    <Link to="/admin/content" className={`mobile-menu-item ${isActive('/admin/content') ? 'active' : ''}`} onClick={closeMobileMenu}>
+                      <FileTextIcon size={20} />
+                      Content Management
+                    </Link>
                     <Link to="/admin/import" className={`mobile-menu-item ${isActive('/admin/import') ? 'active' : ''}`} onClick={closeMobileMenu}>
                       <UploadIcon size={20} />
                       CSV Import
@@ -130,7 +158,7 @@ const MobileMenu = ({
 
                 <button onClick={handleLogout} className="mobile-menu-item logout-item">
                   <LogOutIcon size={20} />
-                  Logout
+                  Log out
                 </button>
               </>
             )}

@@ -273,7 +273,7 @@ const AdminBookings = () => {
                         <span className="booking-time">{booking.bookingTime?.slice(0, 5)}</span>
                       </div>
                     </td>
-                    <td className="booking-price">Rs.{booking.totalAmount?.toLocaleString()}</td>
+                    <td className="booking-price">₹{booking.totalAmount?.toLocaleString()}</td>
                     <td>
                       <span className={`status-badge ${getStatusColor(booking.status)}`}>
                         {booking.status}

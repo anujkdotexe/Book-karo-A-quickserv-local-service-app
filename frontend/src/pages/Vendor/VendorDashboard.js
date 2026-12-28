@@ -139,7 +139,7 @@ const VendorDashboard = () => {
           <div className="stat-content">
             <h2>Total Revenue</h2>
             <div>
-              <span className="stat-value">Rs.{stats?.totalRevenue?.toLocaleString() || 0}</span>
+              <span className="stat-value">₹{stats?.totalRevenue?.toLocaleString() || 0}</span>
               <span className="stat-label">Lifetime Earnings</span>
             </div>
           </div>
@@ -152,7 +152,7 @@ const VendorDashboard = () => {
           <div className="stat-content">
             <h2>Monthly Revenue</h2>
             <div>
-              <span className="stat-value">Rs.{stats?.monthlyRevenue?.toLocaleString() || 0}</span>
+              <span className="stat-value">₹{stats?.monthlyRevenue?.toLocaleString() || 0}</span>
               <span className="stat-label">This Month</span>
             </div>
           </div>
@@ -239,7 +239,7 @@ const VendorDashboard = () => {
                     {booking.status}
                   </div>
                   <div className="booking-amount">
-                    Rs.{(booking.vendorAmount ?? booking.price)?.toLocaleString() || 0}
+                    ₹{(booking.vendorAmount ?? booking.price)?.toLocaleString() || 0}
                   </div>
                 </div>
               ))}
@@ -271,7 +271,7 @@ const VendorDashboard = () => {
                     <h4>{service.serviceName}</h4>
                     <div className="service-metrics">
                       <span>Bookings: {service.bookingCount || 0}</span>
-                      <span>Revenue: Rs.{service.revenue?.toLocaleString() || 0}</span>
+                      <span>Revenue: ₹{service.revenue?.toLocaleString() || 0}</span>
                       <span>Rating: {service.averageRating?.toFixed(1) || 'N/A'}</span>
                     </div>
                   </div>
@@ -295,11 +295,11 @@ const VendorDashboard = () => {
               }))}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
                 <XAxis dataKey="day" tick={{fill: '#6b7280'}} tickLine={false} axisLine={false} />
-                <YAxis tick={{fill: '#6b7280'}} tickLine={false} axisLine={false} tickFormatter={(value) => `Rs.${value}`} />
+                <YAxis tick={{fill: '#6b7280'}} tickLine={false} axisLine={false} tickFormatter={(value) => `₹${value}`} />
                 <Tooltip 
                   contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}
                   cursor={{ fill: '#f3f4f6' }}
-                  formatter={(value) => [`Rs.${value}`, 'Revenue']}
+                  formatter={(value) => [`₹${value}`, 'Revenue']}
                 />
                 <Bar dataKey="amount" name="Revenue" fill="#3b82f6" radius={[4, 4, 0, 0]} />
               </BarChart>

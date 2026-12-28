@@ -177,7 +177,7 @@
 
 /* Pay Button */
 .submit-payment-btn {
-  background-color: #1a3b5d;
+  background-color: var(--royal-blue);
   color: white;
   width: 100%;
   padding: var(--spacing-md);
@@ -192,7 +192,7 @@
 }
 
 .submit-payment-btn:hover:not(:disabled) {
-  background-color: #132c45;
+  background-color: var(--royal-dark);
 }
 
 .submit-payment-btn:disabled {

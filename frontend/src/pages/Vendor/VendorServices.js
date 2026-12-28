@@ -266,7 +266,7 @@ const VendorServices = () => {
                 </div>
                 <div className="detail-item">
                   <span className="detail-label">Price:</span>
-                  <span className="price">Rs.{service.price?.toLocaleString()}</span>
+                  <span className="price">₹{service.price?.toLocaleString()}</span>
                 </div>
                 <div className="detail-item">
                   <span className="detail-label">Duration:</span>
@@ -358,7 +358,7 @@ const VendorServices = () => {
 
               <div className="form-row">
                 <div className="form-group">
-                  <label htmlFor="vendor-price">Price (Rs.) *</label>
+                  <label htmlFor="vendor-price">Price (₹) *</label>
                   <input
                     type="number"
                     id="vendor-price"

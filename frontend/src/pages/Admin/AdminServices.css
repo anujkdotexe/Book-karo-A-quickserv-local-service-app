@@ -143,3 +143,20 @@
     grid-template-columns: 1fr;
   }
 }
+
+.service-details .detail-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--spacing-ms);
+  padding: var(--spacing-xs) 0;
+  font-size: var(--font-sm);
+}
+
+.service-details .detail-label {
+  color: var(--text-secondary);
+  font-weight: var(--weight-semibold);
+}
+
+.service-details {
+  margin-bottom: var(--spacing-md);
+}
