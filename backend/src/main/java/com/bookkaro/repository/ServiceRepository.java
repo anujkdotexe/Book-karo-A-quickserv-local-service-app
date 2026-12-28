@@ -41,24 +41,6 @@ public interface ServiceRepository extends JpaRepository<Service, Long> {
 
     Page<Service> findByAddressContainingIgnoreCaseAndIsAvailableTrue(String location, Pageable pageable);
 
-    Page<Service> findByServiceNameContainingIgnoreCaseOrDescriptionContainingIgnoreCaseAndIsAvailableTrue(
-            String serviceName, String description, Pageable pageable);
-    
-    // Enhanced search with relevance scoring
-    @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "vendor.user", "category"})
-    @Query("SELECT s FROM Service s WHERE s.isAvailable = true AND " +
-           "(LOWER(s.serviceName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "LOWER(s.description) LIKE LOWER(CONCAT('%', :keyword, '%')) OR " +
-           "LOWER(s.categoryLegacy) LIKE LOWER(CONCAT('%', :keyword, '%'))) " +
-           "ORDER BY CASE " +
-           "WHEN LOWER(s.serviceName) = LOWER(:keyword) THEN 1 " +
-           "WHEN LOWER(s.serviceName) LIKE LOWER(CONCAT(:keyword, '%')) THEN 2 " +
-           "WHEN LOWER(s.serviceName) LIKE LOWER(CONCAT('%', :keyword, '%')) THEN 3 " +
-           "WHEN LOWER(s.categoryLegacy) = LOWER(:keyword) THEN 4 " +
-           "WHEN LOWER(s.description) LIKE LOWER(CONCAT('%', :keyword, '%')) THEN 5 " +
-           "ELSE 6 END, s.averageRating DESC")
-    Page<Service> searchByKeywordWithRelevance(@Param("keyword") String keyword, Pageable pageable);
-
     @org.springframework.data.jpa.repository.EntityGraph(attributePaths = {"vendor", "vendor.user", "category"})
     @Query("SELECT s FROM Service s LEFT JOIN s.category c WHERE s.isAvailable = true AND " +
            "(:category IS NULL OR LOWER(c.name) = LOWER(CAST(:category AS string)) " +

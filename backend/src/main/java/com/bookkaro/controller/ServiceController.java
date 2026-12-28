@@ -148,6 +148,7 @@ public class ServiceController {
     }
 
     @GetMapping("/search")
+    @Transactional(readOnly = true)
     public ResponseEntity<ApiResponse<List<ServiceDto>>> searchServices(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String category,
@@ -162,8 +163,8 @@ public class ServiceController {
         Page<Service> servicesPage;
         
         if (keyword != null && !keyword.trim().isEmpty()) {
-            servicesPage = serviceRepository.searchByKeywordWithRelevance(
-                keyword.trim(), pageable);
+            servicesPage = enhancedSearchService.search(keyword.trim(), category, city, null,
+                    null, null, null, null, false, pageable);
             
             // Track search analytics
             Long userId = authentication != null ? getUserIdFromAuth(authentication) : null;
@@ -235,12 +236,13 @@ public class ServiceController {
         }
         
         String searchTerm = query.trim();
-        Pageable pageable = PageRequest.of(0, limit);
+        Pageable pageable = PageRequest.of(0, Math.max(1, Math.min(limit, 20)));
         
-        // Use enhanced search with relevance scoring
-        Page<Service> services = serviceRepository.searchByKeywordWithRelevance(
-                searchTerm, pageable
-        );
+        // Same matching and ranking as the services page
+        
+        Page<Service> services = enhancedSearchService.search(
+        
+                searchTerm, null, null, null, null, null, null, null, false, pageable);
         
         // Return rich suggestion data: id, name, category, price, rating
         List<java.util.Map<String, Object>> suggestions = services.stream()

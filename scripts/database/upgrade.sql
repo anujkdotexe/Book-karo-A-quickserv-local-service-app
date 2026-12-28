@@ -9,6 +9,9 @@
 
 BEGIN;
 
+-- Typo-tolerant search
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
 ALTER TABLE vendor_availabilities ADD COLUMN IF NOT EXISTS special_note VARCHAR(500);
 
 CREATE INDEX IF NOT EXISTS idx_users_reset_token ON users (reset_token);
